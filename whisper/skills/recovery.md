@@ -6,19 +6,19 @@ Quando a espera atingir seu orçamento, a sessão do agente desconectar ou o sis
 
 ## Acompanhar um trabalho existente
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\whisper\scripts\transcribe.ps1 -JobId "IDENTIFICADOR"
+```bash
+python whisper/scripts/transcribe.py --job "IDENTIFICADOR"
 ```
 
-O helper inicia/verifica o worker e espera pelo mesmo identificador, sem nova submissão. Se houver `WHISPER_BOX_ROOT` ou `-ProjectRoot`, mantenha o mesmo projeto que recebeu a gravação.
+O helper inicia/verifica o worker e espera pelo mesmo identificador, sem nova submissão. Se houver `WHISPER_BOX_ROOT` ou `--project-root`, mantenha o mesmo projeto que recebeu a gravação.
 
 ## Decisões
 
-- Código `2`: orçamento de espera esgotado. Entregar o identificador e informar que o processamento continua; acompanhar novamente com `-JobId` quando a tarefa exigir.
+- Código `2`: orçamento de espera esgotado. Entregar o identificador e informar que o processamento continua; acompanhar novamente com `--job` quando a tarefa exigir.
 - Desconexão: recuperar o `job_id` do evento em stderr ou do retorno já recebido. Uma chamada interrompida após submissão pode continuar no worker.
 - Identificador não disponível após desconexão: a mesma mídia e configuração podem ser submetidas novamente; a deduplicação pertence ao Whisper Box. Se já existe identificador, prefira retomá-lo.
 - Código `1`: reportar a falha retornada. Não ressubmeter automaticamente nem trocar modelo/infraestrutura.
-- Código `3`: corrigir o argumento ou localizar o trabalho. Caminho e identificador são alternativas, não parâmetros simultâneos.
+- Código `3`: corrigir o argumento ou localizar o trabalho. `--input` e `--job` são alternativas, não parâmetros simultâneos.
 - `model_not_ready`/falha no start: verificar a preparação explícita do projeto. Não baixar modelos durante a operação offline.
 
 ## Critérios de aceite

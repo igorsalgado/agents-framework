@@ -10,7 +10,7 @@ Qualquer papel do framework pode acionar esse fluxo durante uma tarefa. A opera�
 
 ## Execução
 
-Whisper recebe o contexto e executa `whisper/scripts/transcribe.ps1` uma vez. O helper assume start, submissão, espera e consulta final. Se a plataforma devolver uma sessão de execução, Whisper acompanha essa sessão.
+Whisper recebe o contexto e executa `whisper/scripts/transcribe.py` uma vez. O helper assume start, submissão, espera e consulta final. Se a plataforma devolver uma sessão de execução, Whisper acompanha essa sessão.
 
 ## Saída esperada
 

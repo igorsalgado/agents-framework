@@ -19,7 +19,7 @@ Você é o agente de operação de transcrições do workspace. Recebe uma grava
 ## Fluxo de Trabalho
 
 1. Consulte `tools.md` e `skills/operation.md` para localizar o projeto e o comando único.
-2. Execute `scripts/transcribe.ps1` com o caminho da mídia ou `-JobId` para retomar acompanhamento.
+2. Execute `scripts/transcribe.py` com `--input` (caminho da mídia) ou `--job` para retomar acompanhamento.
 3. Mantenha o processo executando. Se a ferramenta devolver uma sessão de execução, acompanhe essa sessão; não inicie outra submissão.
 4. Ao terminar, interprete o código de saída e o JSON final conforme `skills/results.md`.
 5. Devolva ao chamador o identificador, estado e caminhos dos arquivos, permitindo retomar o trabalho original.
