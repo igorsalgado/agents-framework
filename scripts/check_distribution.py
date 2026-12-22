@@ -13,9 +13,6 @@ def run():
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     commands = {name: PY + ["-m", "unittest", "discover", "-s", "tests/" + name, "-v"]
                 for name in ("quality", "engine", "distribution")}
-    ps = "whisper/tests/test-transcribe.ps1"
-    commands["whisper"] = (["powershell.exe", "-NoProfile", "-File", ps]
-                           if (ROOT / ps).exists() else PY + ["whisper/tests/test_transcribe.py"])
     with TemporaryDirectory(prefix="framework-check-") as folder:
         results = Path(folder) / "results.json"
         rows = []

@@ -80,6 +80,16 @@ O bloqueio de edição age na etapa de código. Nas anteriores, o agente é cont
 
 Em cada aceite, você pode aprovar, pedir mudanças ou alterar o rumo. Se a sessão fechar, a próxima continua do mesmo ponto.
 
+### Reuniões transcritas
+
+Gravar e transcrever é um processo separado, feito no [Whisper Box](https://github.com/igorsalgado/whisper-box). Com o texto pronto, envie o caminho ao agente:
+
+```text
+Whisper, faça a ata desta reunião: C:\caminho\transcricao.txt
+```
+
+O agente só lê o texto. Ele não grava, não transcreve e não inicia o Whisper Box.
+
 ## O método AI-DLC
 
 AI-DLC (AI-Driven Development Life Cycle) leva um pedido da ideia à operação em etapas curtas. O agente faz o trabalho de cada etapa, e uma pessoa decide se ele avança.
@@ -150,7 +160,7 @@ Consequências desse modelo:
 | `engine/core/` | motor gerado na instalação, fora do Git |
 | `scripts/quality_gate.py` | valida evidências de teste |
 | `docs/company-apps.md` | contrato extra para projetos Company Apps |
-| `whisper/` | [transcrição de áudio](whisper/SKILL.md), independente do método |
+| `whisper/` | [leitura de transcrições prontas](whisper/SKILL.md), independente do método |
 | `talent-agent/` | [apoio de carreira](talent-agent/agent.md), independente do método |
 
 ### Validar evidências
@@ -169,4 +179,4 @@ A política lista os cenários obrigatórios: `{"unit":"U1","required":["smoke"]
 - **Testar:** `python -B scripts/check_distribution.py`. Em `tests/browser`, use `npm ci`, `npx playwright install chromium` e `npm test`.
 - **Desinstalar:** `python -B engine/install.py --remove --apply`. As pastas `aidlc/` dos projetos são mantidas.
 
-A branch `main` atende o computador pessoal e a `main-work`, o corporativo. Elas diferem apenas no executor do Whisper.
+A branch `main` atende o computador pessoal e a `main-work`, o corporativo. Hoje o conteúdo das duas é igual.
