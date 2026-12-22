@@ -50,6 +50,23 @@ class Gate(unittest.TestCase):
         self.assertIn(gate.HERE.as_posix(), (app / "aidlc/framework.md").read_text("utf-8"))
 
 
+    def test_gitignore_gets_one_line_and_keeps_content(self):
+        app = self.dev / "app"
+        ignore = app / ".gitignore"
+        for before, after in ((None, b"/aidlc/\n"), (b"*.log", b"*.log\n/aidlc/\n"),
+                              (b"*.log\r\n", b"*.log\r\n/aidlc/\r\n"), (b"aidlc/\n", b"aidlc/\n")):
+            ignore.unlink(missing_ok=True)
+            if before is not None:
+                ignore.write_bytes(before)
+            gate.install_pointer(app)
+            gate.install_pointer(app)
+            self.assertEqual(ignore.read_bytes(), after)
+
+    def test_workspace_without_git_gets_no_gitignore(self):
+        gate.install_pointer(self.dev / "grupo")
+        self.assertFalse((self.dev / "grupo/.gitignore").exists())
+
+
 class Install(unittest.TestCase):
     def test_absolute_paths(self):
         core = install.CORE.as_posix()

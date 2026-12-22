@@ -15,7 +15,7 @@ O motor e as regras deste projeto ficam no agents-framework:
 - Regras: `{HERE.as_posix()}/rules.md`
 - Motor: `{HERE.as_posix()}/core`
 
-Esta pasta guarda somente memória, decisões e estado do projeto. Fica fora do Git.
+Esta pasta guarda somente memória, decisões e estado do projeto. Fica fora do Git, pelo .gitignore.
 """
 
 
@@ -42,6 +42,20 @@ def locate(cwd, dev=DEV):
     return root
 
 
+def ignore_folder(root):
+    """Inclui /aidlc/ no .gitignore do projeto, uma única vez."""
+    if not (root / ".git").exists():
+        return
+    path = root / ".gitignore"
+    raw = path.read_bytes() if path.exists() else b""
+    if any(line.strip() in (b"aidlc", b"/aidlc", b"aidlc/", b"/aidlc/") for line in raw.splitlines()):
+        return
+    end = b"\r\n" if b"\r\n" in raw else b"\n"
+    gap = b"" if not raw or raw.endswith(b"\n") else end
+    with path.open("ab") as f:
+        f.write(gap + b"/aidlc/" + end)
+
+
 def install_pointer(root):
     """Garante o ponteiro. Devolve True quando a pasta do projeto acabou de ser criada."""
     folder, pointer = root / "aidlc", root / "aidlc/framework.md"
@@ -49,6 +63,7 @@ def install_pointer(root):
     folder.mkdir(exist_ok=True)
     if not pointer.is_file() or pointer.read_text("utf-8") != POINTER:
         pointer.write_text(POINTER, encoding="utf-8", newline="\n")
+    ignore_folder(root)
     return created
 
 

@@ -41,10 +41,13 @@ Ao abrir uma sessão em um repositório Git, o hook procura o ponteiro e o cria 
 
 ```text
 projeto/
-└─ aidlc/              fora do Git, por regra global
+├─ .gitignore          recebe a linha /aidlc/
+└─ aidlc/              fora do Git
    ├─ framework.md     ponteiro para este repositório
    └─ spaces/          memória, decisões e estado do projeto
 ```
+
+Na primeira sessão, o `.gitignore` aparece como alterado no Git. Faça o commit dessa linha uma vez. Uma regra no Git global do computador também ignora a pasta.
 
 O alcance são os repositórios na mesma pasta deste framework e as worktrees deles, em qualquer local. Ficam de fora `Notes`, `_backups`, cofres Obsidian e repositórios com um arquivo `.no-aidlc` na raiz.
 

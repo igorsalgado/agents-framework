@@ -5,5 +5,8 @@ test-results/
 playwright-report/
 .evidence/
 
+# Estado do projeto
+/aidlc/
+
 # Motor gerado por engine/install.py
 /engine/core/
