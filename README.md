@@ -37,7 +37,7 @@ Depois, abra uma sessão nova. Se o cliente pedir confiança nos hooks, revise e
 
 ### O que acontece em cada projeto
 
-Ao abrir uma sessão em um repositório Git, o hook procura o ponteiro e o cria se ele não existir:
+Ao abrir uma sessão em um repositório Git, o hook cria o ponteiro se ele não existir e inclui `/aidlc/` no `.gitignore`:
 
 ```text
 projeto/
@@ -75,6 +75,8 @@ A skill `aidlc` é chamada com o prefixo do seu cliente, `/aidlc` ou `$aidlc`.
 4. Ele apresenta o plano de código. **Até o seu aceite, a edição do produto fica bloqueada.**
 5. Ele implementa, testa e mostra as evidências. Você aprova.
 6. Merge e publicação são decisões suas, separadas.
+
+O bloqueio de edição age na etapa de código. Nas anteriores, o agente é contido pelas regras, não por uma trava técnica.
 
 Em cada aceite, você pode aprovar, pedir mudanças ou alterar o rumo. Se a sessão fechar, a próxima continua do mesmo ponto.
 
@@ -124,7 +126,7 @@ A documentação completa está no [guia oficial](https://awslabs.github.io/aidl
 |---|---|
 | O motor, com centenas de arquivos, é copiado para cada projeto | Fica só aqui. O projeto tem um ponteiro |
 | Cada projeto é configurado com `aidlc config` | O ponteiro é criado ao abrir a sessão |
-| Decisões e estado são versionados | Ficam em `aidlc/`, fora do Git. O que o time precisa saber vai para a documentação do projeto |
+| Decisões e estado são versionados | Ficam em `aidlc/`, que entra no `.gitignore` do projeto. O que o time precisa saber vai para a documentação do projeto |
 | O fluxo começa por comando | Um pedido de mudança já inicia ou retoma o fluxo |
 | Persona de qualidade genérica | Exige [evidência por cenário](engine/overlays/aidlc-quality-agent.md) no commit testado |
 
@@ -143,7 +145,7 @@ Consequências desse modelo:
 |---|---|
 | `engine/rules.md` | regras globais |
 | `engine/install.py` | instalação no perfil do usuário |
-| `engine/gate.py` | cria o ponteiro e liga cada sessão ao motor |
+| `engine/gate.py` | cria o ponteiro, atualiza o `.gitignore` e liga cada sessão ao motor |
 | `engine/overlays/` | complementos dos especialistas |
 | `engine/core/` | motor gerado na instalação, fora do Git |
 | `scripts/quality_gate.py` | valida evidências de teste |
