@@ -3,7 +3,7 @@
 ## Projeto de transcrição
 
 - Projeto: **Whisper Box**, separado do framework.
-- Repositório privado: https://r.jina.ai/https://github.com/igorsalgado/whisper-box
+- Repositório privado: https://github.com/igorsalgado/whisper-box
 - Contrato executável: `whisper-box.ps1`, na raiz desse projeto.
 - Documentação de referência: `README.md`, `AGENTS.md` e `docs/VALIDACAO.md` do Whisper Box.
 - Pré-requisitos: PowerShell 5.1+, Docker Desktop com engine Linux e modelo previamente preparado.
