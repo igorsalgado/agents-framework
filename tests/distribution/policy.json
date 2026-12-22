@@ -1,1 +1,1 @@
-{"unit":"framework","required":["quality","adapters","distribution","whisper"]}
+{"unit":"framework","required":["quality","engine","distribution","whisper"]}

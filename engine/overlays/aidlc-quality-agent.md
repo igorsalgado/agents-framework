@@ -1,12 +1,3 @@
----
-target: aidlc-quality-agent
-plugin: quality
-fragments:
-  - anchor: end-of-body
-    order: 100
----
-
-## fragment: end-of-body
 
 ### Evidências por unidade
 

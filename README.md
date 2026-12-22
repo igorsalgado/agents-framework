@@ -1,53 +1,167 @@
-# Agents Framework v2
+# Agents Framework
 
-Esta distribuição complementa o [AI-DLC oficial](https://github.com/awslabs/aidlc-workflows). O motor seleciona etapas e especialistas, mantém o estado do projeto e conduz as aprovações. O framework acrescenta o contrato de evidências, testes de navegador e migração dos adaptadores locais. Para tarefas simples, responda diretamente.
+Fonte única de verdade para trabalhar com agentes de IA em projetos de software. O método, as regras, os especialistas e os hooks ficam aqui. Cada projeto recebe só um ponteiro para este repositório e guarda o próprio estado.
 
-## Preparar um projeto consumidor
+- [Instalar](#instalar)
+- [Usar no dia a dia](#usar-no-dia-a-dia)
+- [O método AI-DLC](#o-método-ai-dlc)
+- [Como adaptamos o método](#como-adaptamos-o-método)
+- [Estrutura](#estrutura)
+- [Manutenção](#manutenção)
 
-1. Use Git e uma cópia limpa do projeto. Registre o SHA e preserve as configurações locais, inclusive arquivos ignorados. Comece sem credenciais e sem plugins. A versão de referência do [motor](https://github.com/awslabs/aidlc-workflows/releases/tag/v2.12.0) é 2.12.0.
-2. Na raiz do projeto, execute `aidlc config --harness codex` e `aidlc doctor`. Confira o diff, os arquivos novos, permissões de rede, regras Git e hooks antes de confiar no projeto. Siga o [guia do Codex](https://awslabs.github.io/aidlc-workflows/guide/harnesses/codex-cli/) e rode `$aidlc --doctor` em nova sessão. Nunca copie a configuração de projeto inteira para o perfil global.
-3. Inicie com `$aidlc bugfix Corrigir o defeito reproduzido pelo teste de regressão`. Para mudanças maiores use Feature ou Refactor. Retome a iniciativa existente, aceite o plano vigente explicitamente e reavalie mudanças de escopo. Não deduza aprovação de uma resposta técnica. Não autorize merge ou publicação pelo resultado dos testes.
-4. Em Company Apps, inclua as [regras corporativas](docs/company-apps.md) nas instruções do consumidor. Para outros projetos, deixe o perfil inativo. Mantenha fatos de domínio e convenções no projeto. No diário pessoal registre apenas resumo e referência.
+## Instalar
 
-## Extensão opcional de QA
+A instalação é feita uma vez por computador. Requer Windows, Git, Python 3.11+ e o [AI-DLC](https://github.com/awslabs/aidlc-workflows/releases) na versão indicada em [engine/VERSION](engine/VERSION). Clone este repositório dentro da pasta onde ficam seus projetos, porque ela define o alcance do framework.
 
-O [plugin](plugins/quality/.aidlc-plugin/plugin.json) acrescenta à persona oficial de qualidade instruções sobre Playwright, diagnóstico opcional via Chrome DevTools MCP e o formato local de evidências. Não inicia auxiliares nem depende de um modelo local. Para testar e construir a partir desta raiz em PowerShell, defina `$projeto` como caminho absoluto do consumidor configurado.
+### Com um agente
+
+Abra o agente na raiz deste repositório e envie:
+
+```text
+Instale o Agents Framework neste computador seguindo o README.
+1. Confira os requisitos e compare `aidlc version` com engine/VERSION. Se faltar algo, me diga o que instalar e pare.
+2. Rode `python -B engine/install.py`, mostre o que será alterado e aguarde meu aceite.
+3. Rode `python -B engine/install.py --apply` e depois `python -B scripts/check_distribution.py`.
+4. Aponte hooks, skills ou instruções globais de instalações anteriores que conflitem com esta. Não remova nada sem meu aceite.
+5. Diga o que preciso fazer manualmente, como confiar nos hooks e abrir uma sessão nova.
+```
+
+### Manualmente
 
 ```powershell
-aidlc plugin validate plugins/quality
-aidlc plugin test plugins/quality --install $projeto --harness codex --json
-aidlc plugin build codex plugins/quality/dist/codex --plugin-root plugins/quality
+python -B engine/install.py            # mostra o que muda
+python -B engine/install.py --apply    # instala ou atualiza
 ```
 
-O teste compõe uma cópia. Exija grafo compilado, composição idempotente e zero descartes. O build injeta o hook oficial. Para ativação, distribua a saída pelo [mecanismo de plugins do ambiente](https://awslabs.github.io/aidlc-workflows/harness-engineering/10-authoring-a-plugin/), revise a confiança e verifique a persona em sessão nova. Após atualizar o motor, sincronize os plugins e repita o teste. Um build local não ativa o plugin.
+Depois, abra uma sessão nova. Se o cliente pedir confiança nos hooks, revise e aceite. Sem os hooks, o ponteiro não é criado e as travas não funcionam.
 
-## Verificação da entrega
+### O que acontece em cada projeto
 
-No checkout limpo do produto, execute o validador desta distribuição com Python 3.11+ e Git. A política vem de uma revisão confiável e o relatório vem do executor de testes. Um exemplo de política é `{"unit":"U1","required":["smoke"]}`. O relatório abaixo requer um arquivo real `smoke.log` ao lado do JSON. Substitua o SHA ilustrativo pelo commit completo testado.
+Ao abrir uma sessão em um repositório Git, o hook procura o ponteiro e o cria se ele não existir:
 
-```json
-{"unit":"U1","commit":"<git rev-parse HEAD>","scenarios":[
-  {"id":"smoke","status":"pass","evidence":"smoke.log"}
-]}
+```text
+projeto/
+└─ aidlc/              fora do Git, por regra global
+   ├─ framework.md     ponteiro para este repositório
+   └─ spaces/          memória, decisões e estado do projeto
 ```
+
+O alcance são os repositórios na mesma pasta deste framework e as worktrees deles, em qualquer local. Ficam de fora `Notes`, `_backups`, cofres Obsidian e repositórios com um arquivo `.no-aidlc` na raiz.
+
+## Usar no dia a dia
+
+Escreva o pedido normalmente. Perguntas são respondidas direto. Pedidos de mudança entram no método.
+
+| Você quer | Escreva |
+|---|---|
+| Entender algo | `como funciona o cálculo de frete?` |
+| Corrigir um defeito | `corrija o total do carrinho quando há cupom` |
+| Criar algo novo | `implemente exportação em CSV na tela de pedidos` |
+| Escolher o tamanho do fluxo | skill `aidlc` com `bugfix`, `feature`, `refactor` etc. |
+| Ver onde o trabalho parou | skill `aidlc` com `--status` |
+| Continuar | `continue` ou skill `aidlc` sem argumentos |
+| Ir para uma etapa | skill `aidlc` com `--stage requirements-analysis` |
+
+A skill `aidlc` é chamada com o prefixo do seu cliente, `/aidlc` ou `$aidlc`.
+
+### Exemplo
+
+1. Você pede: `corrija o total do carrinho quando há cupom`.
+2. O agente sugere o escopo `bugfix`, lê o código e mostra o que encontrou. Você aprova ou pede ajustes.
+3. Ele escreve os requisitos da correção. Você aprova.
+4. Ele apresenta o plano de código. **Até o seu aceite, a edição do produto fica bloqueada.**
+5. Ele implementa, testa e mostra as evidências. Você aprova.
+6. Merge e publicação são decisões suas, separadas.
+
+Em cada aceite, você pode aprovar, pedir mudanças ou alterar o rumo. Se a sessão fechar, a próxima continua do mesmo ponto.
+
+## O método AI-DLC
+
+AI-DLC (AI-Driven Development Life Cycle) leva um pedido da ideia à operação em etapas curtas. O agente faz o trabalho de cada etapa, e uma pessoa decide se ele avança.
+
+```mermaid
+flowchart LR
+    P[Pedido] --> I[Inicialização] --> D[Ideação] --> C[Concepção] --> K[Construção] --> O[Operação]
+    D -. aceite .-> D
+    C -. aceite .-> C
+    K -. aceite .-> K
+    O -. aceite .-> O
+```
+
+| Fase | Pergunta | Etapas |
+|---|---|---|
+| Inicialização | Onde estamos? | preparar pasta, reconhecer o projeto, iniciar estado |
+| Ideação | Vale a pena e qual é o limite? | intenção, pesquisa de mercado, viabilidade, escopo, equipe, rascunhos, aprovação |
+| Concepção | O que exatamente será feito? | leitura do código existente, práticas, requisitos, histórias, protótipos, domínio, unidades, contratos, plano de entrega |
+| Construção | Como fazer e provar que funciona? | desenho funcional, requisitos não funcionais e seu desenho, infraestrutura, código, testes, integração contínua |
+| Operação | Como colocar no ar e manter? | pipeline, ambientes, implantação, observabilidade, incidentes, desempenho, melhoria |
+
+Nem todo pedido passa por tudo. O escopo define as etapas, e o plano pode ser ajustado antes de começar:
+
+| Escopo | Para | Ideação | Concepção | Construção | Operação |
+|---|---|---|---|---|---|
+| `bugfix` | corrigir defeito | — | código, requisitos | código, testes | implantação |
+| `security-patch` | corrigir falha de segurança | — | código, requisitos | requisitos não funcionais, código, testes | implantação |
+| `refactor` | melhorar sem mudar o comportamento | — | código, requisitos | desenho, código, testes | implantação |
+| `express` | mudança pequena até a produção | — | código, requisitos | código, testes | implantação, observabilidade |
+| `poc` | testar uma hipótese | intenção | código, requisitos | código, testes | — |
+| `infra` | infraestrutura | — | práticas, requisitos | infraestrutura, código, testes | implantação, observabilidade |
+| `classic` | mudança média com desenho completo | — | todas | desenho, código, testes | — |
+| `mvp` | primeira versão | parcial | todas | todas | — |
+| `feature` | funcionalidade completa | todas | todas | todas | todas |
+| `enterprise` | funcionalidade com o maior detalhe | todas | todas | todas | todas |
+
+Cada etapa tem um especialista responsável: produto, design, entrega, arquitetura, nuvem, conformidade, segurança, desenvolvimento, qualidade, pipeline ou operação. O motor escolhe quem atua, e você não precisa chamá-los pelo nome.
+
+A documentação completa está no [guia oficial](https://awslabs.github.io/aidlc-workflows/).
+
+## Como adaptamos o método
+
+| Padrão do AI-DLC | Neste framework |
+|---|---|
+| O motor, com centenas de arquivos, é copiado para cada projeto | Fica só aqui. O projeto tem um ponteiro |
+| Cada projeto é configurado com `aidlc config` | O ponteiro é criado ao abrir a sessão |
+| Decisões e estado são versionados | Ficam em `aidlc/`, fora do Git. O que o time precisa saber vai para a documentação do projeto |
+| O fluxo começa por comando | Um pedido de mudança já inicia ou retoma o fluxo |
+| Persona de qualidade genérica | Exige [evidência por cenário](engine/overlays/aidlc-quality-agent.md) no commit testado |
+
+As regras completas estão em [engine/rules.md](engine/rules.md).
+
+Consequências desse modelo:
+
+- O estado existe só no computador. Outra máquina ou uma worktree nova começa sem ele.
+- `aidlc config` não deve ser executado nos projetos, porque copia o motor para dentro deles.
+- `aidlc doctor` acusa a falta dessa cópia. Neste modelo, isso é esperado.
+- O nome da pasta `aidlc/` é fixo no motor.
+
+## Estrutura
+
+| Caminho | Conteúdo |
+|---|---|
+| `engine/rules.md` | regras globais |
+| `engine/install.py` | instalação no perfil do usuário |
+| `engine/gate.py` | cria o ponteiro e liga cada sessão ao motor |
+| `engine/overlays/` | complementos dos especialistas |
+| `engine/core/` | motor gerado na instalação, fora do Git |
+| `scripts/quality_gate.py` | valida evidências de teste |
+| `docs/company-apps.md` | contrato extra para projetos Company Apps |
+| `whisper/` | [transcrição de áudio](whisper/SKILL.md), independente do método |
+| `talent-agent/` | [apoio de carreira](talent-agent/agent.md), independente do método |
+
+### Validar evidências
 
 ```powershell
 python "$framework/scripts/quality_gate.py" --unit U1 --required policy.json --evidence results.json
 ```
 
-Defina `$framework` como caminho da distribuição. Somente pass (0) libera o teste. Fail (1) e blocked (2) interrompem o avanço. Ausência de ambiente é blocked. O validador verifica consistência e existência de arquivos, não autentica logs nem detecta alterações locais sem commit. Use um checkout de CI isolado e não aceite uma política enfraquecida pelo próprio PR. Configure as verificações obrigatórias no repositório de destino.
+A política lista os cenários obrigatórios: `{"unit":"U1","required":["smoke"]}`. O relatório traz `unit`, `commit` completo e `scenarios`, cada um com `id`, `status` e `evidence` (um arquivo de log ao lado do relatório). O código de saída é 0 para `pass`, 1 para `fail` e 2 para `blocked`. Um resultado aprovado não substitui o aceite humano.
 
-## Validar esta distribuição
+## Manutenção
 
-Em Windows, rode `python -B scripts/check_distribution.py`. Esse comando verifica os contratos do validador, dos adaptadores, do pacote e da versão de Whisper presente na branch. Em `tests/browser`, com Node 22+, execute `npm ci`, `npx playwright install chromium` e `npm test`. O exemplo isolado verifica cadastro válido, campo obrigatório e detecção de uma regressão deliberada. Os testes do produto continuam no projeto consumidor.
+- **Mudar uma regra:** edite `engine/rules.md`. Vale para todos os projetos na hora.
+- **Mudar um especialista:** edite ou crie o arquivo em `engine/overlays/` e rode a instalação de novo.
+- **Atualizar o motor:** instale a nova versão do AI-DLC, altere `engine/VERSION` e rode a instalação de novo.
+- **Testar:** `python -B scripts/check_distribution.py`. Em `tests/browser`, use `npm ci`, `npx playwright install chromium` e `npm test`.
+- **Desinstalar:** `python -B engine/install.py --remove --apply`. As pastas `aidlc/` dos projetos são mantidas.
 
-## Migração e reversão
-
-- Antes de trocar uma instalação v1, preserve artefatos fora do Git. Execute `python scripts/migrate_adapters.py` na nova cópia. Revise as entradas MANUAL, incluindo as instruções globais, o caminho do Whisper e as regras de delegação. Evite duas orquestrações.
-- Depois de revisar a simulação, use `python scripts/migrate_adapters.py --target DIRETORIO_V2 --apply --backup DIRETORIO_NOVO`. O destino deve ser estável e o backup deve ficar fora dele. Somente arquivos v1 conhecidos são elegíveis. Verifique Codex e Claude em novas sessões antes de aposentar os caminhos anteriores.
-- Para reverter, desative a extensão, restaure a configuração anterior do consumidor e simule `python scripts/migrate_adapters.py --restore DIRETORIO_BACKUP`. Acrescente `--apply` após revisar. Se houver conflito com edição posterior, preserve a edição para revisão. Volte à revisão anterior por PR de reversão e verifique retomada, tickets e evidências.
-- [Whisper](whisper/SKILL.md) e [carreira](talent-agent/agent.md) continuam independentes. Siga o comando de Whisper na branch instalada. A distribuição preserva o executor PowerShell em main e o Python em main-work.
-
-## IDE
-
-[Claude Code e Codex no painel do Zed](docs/zed.md)
+A branch `main` atende o computador pessoal e a `main-work`, o corporativo. Elas diferem apenas no executor do Whisper.

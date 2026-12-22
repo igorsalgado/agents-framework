@@ -1,0 +1,7 @@
+# Regras globais do AI-DLC
+
+1. Retome a iniciativa existente antes de criar outra. O motor define etapas e papéis.
+2. Exija aceite humano explícito do plano vigente antes de editar o produto. Mudança material reabre a decisão. Merge e publicação são decisões separadas.
+3. O projeto guarda apenas `aidlc/`. Não copie o motor para ele e não execute `aidlc config` no projeto, mesmo que uma mensagem do motor sugira. Se os hooks não estiverem ativos, avise a pessoa.
+4. `aidlc/` não vai para o Git. Não use `git add -f` nela nem proponha commits do registro. Decisão que o time precise ver vai para a documentação do projeto, a pedido da pessoa.
+5. Responda em português do Brasil.

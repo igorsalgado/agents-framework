@@ -1,0 +1,162 @@
+"""Instala o AI-DLC uma vez no perfil do usuário. Sem --apply, apenas simula."""
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE / "core"
+VERSION = (HERE / "VERSION").read_text("utf-8").strip()
+RUNTIME = Path(os.environ.get("LOCALAPPDATA", "")) / "aidlc/versions" / VERSION / "runtime"
+PARTS = "agents|aidlc-common|knowledge|rules|aidlc-rules|scopes|sensors|skills|tools|CLAUDE\\.md|onboarding\\.md"
+REL = re.compile(r"(?<![\w~/\\.>])\.(claude|codex|agents)/(?=(?:" + PARTS + r")\b)")
+OURS = re.compile(r"/engine/gate\.py\"")
+BEGIN, END = "# BEGIN agents-framework aidlc", "# END agents-framework aidlc"
+
+
+def absolute(text):
+    def swap(m):
+        client = "claude" if m[1] == "claude" else "codex"
+        return f"{(CORE / client).as_posix()}/.{m[1]}/"
+    return REL.sub(swap, text)
+
+
+def agent(path):
+    """Persona oficial com caminhos globais e o complemento do framework, quando houver."""
+    text, extra = absolute(path.read_text("utf-8")), HERE / "overlays" / (path.stem + ".md")
+    if not extra.is_file():
+        return text
+    more = extra.read_text("utf-8")
+    if path.suffix == ".md":
+        return text.rstrip("\n") + "\n" + more
+    head, end, tail = text.rpartition('"""')
+    return head + more + end + tail
+
+
+def pointer(client):
+    call = "/aidlc" if client == "claude" else "$aidlc"
+    base = (CORE / client).as_posix()
+    skill = f"{base}/{'.claude' if client == 'claude' else '.agents'}/skills/aidlc/SKILL.md"
+    extra = ("\nPrefixos `.agents/` seguem a mesma regra." if client == "codex" else "")
+    return f"""---
+name: aidlc
+description: AI-DLC. Inicia, retoma ou gerencia o ciclo de desenvolvimento de software. Use em toda ordem de alteração de software e nos comandos --status, --stage, --scope, intent e space.
+---
+
+# AI-DLC global
+
+1. Leia `{HERE.as_posix()}/rules.md`. Essas regras prevalecem sobre o texto do motor.
+2. Leia `{skill}` por inteiro e siga-o com os argumentos recebidos por `{call}`.
+
+O motor não fica no projeto. Todo caminho `.{client}/...` citado pelo motor que não exista no projeto está em `{base}/.{client}/...`.{extra}
+Os caminhos `aidlc/...` são sempre do projeto atual.
+"""
+
+
+def render_core():
+    if CORE.exists():
+        shutil.rmtree(CORE)
+    for client in ("claude", "codex"):
+        shutil.copytree(RUNTIME / client, CORE / client, ignore=lambda d, names: [
+            n for n in names if n in ("aidlc", "hooks", "hooks.json", "settings.json", "config.toml", "trust-seed.toml",
+                                      "settings.local.json.example", ".gitignore", ".gitattributes", ".mcp.json",
+                                      "AGENTS.md") and not d.endswith("skills") or n.endswith(".ts")])
+    for f in CORE.rglob("*"):
+        if f.suffix in (".md", ".toml"):
+            text = agent(f) if f.parent.name == "agents" else absolute(f.read_text("utf-8"))
+            f.write_text(text, encoding="utf-8", newline="\n")
+
+
+def merge_hooks(current, client, add):
+    hooks = current.setdefault("hooks", {})
+    for event in list(hooks):
+        for group in hooks[event]:
+            group["hooks"] = [h for h in group["hooks"] if not OURS.search(h.get("command", ""))]
+        hooks[event] = [g for g in hooks[event] if g["hooks"]]
+        if not hooks[event]:
+            del hooks[event]
+    if add:
+        source = ".claude/settings.json" if client == "claude" else ".codex/hooks.json"
+        shipped = json.loads((RUNTIME / client / source).read_text("utf-8"))["hooks"]
+        for event, groups in shipped.items():
+            for group in groups:
+                for h in group["hooks"]:
+                    target = h["command"].split()[-1]
+                    h["command"] = f'"{Path(sys.executable).as_posix()}" -B "{HERE.as_posix()}/gate.py" {client} {target}'
+                hooks.setdefault(event, []).append(group)
+    return current
+
+
+def codex_env(text, add):
+    text = re.sub(rf"(?ms)^{BEGIN}\n.*?^{END}\n", "", text)
+    if not add:
+        return text
+    body = f'{BEGIN}\nAIDLC_HARNESS_NAME = "codex"\nAIDLC_HARNESS_DIR = ".codex"\n{END}\n'
+    head = "[shell_environment_policy.set]\n"
+    if head in text:
+        return text.replace(head, head + body, 1)
+    if re.search(r"(?m)^\[shell_environment_policy\]", text):
+        raise SystemExit("Configure shell_environment_policy.set no Codex antes de instalar.")
+    return text.rstrip("\n") + f"\n\n{head}{body}"
+
+
+def git_ignore(text, add):
+    text = re.sub(rf"(?ms)^{BEGIN}\n.*?^{END}\n", "", text)
+    return text.rstrip("\n") + f"\n{BEGIN}\n/aidlc/\n{END}\n" if add else text
+
+
+def plan(home, add):
+    out = {}
+    for client, path in (("claude", home / ".claude/settings.json"), ("codex", home / ".codex/hooks.json")):
+        data = json.loads(path.read_text("utf-8")) if path.exists() else {}
+        out[path] = json.dumps(merge_hooks(data, client, add), ensure_ascii=False, indent=2) + "\n"
+    for path, edit in ((home / ".codex/config.toml", codex_env), (home / ".config/git/ignore", git_ignore)):
+        out[path] = edit(path.read_text("utf-8") if path.exists() else "", add)
+    skills = {"claude": home / ".claude/skills/aidlc/SKILL.md", "codex": home / ".agents/skills/aidlc/SKILL.md"}
+    for client, path in skills.items():
+        out[path] = pointer(client) if add else None
+        for f in sorted((RUNTIME / client / f".{client}/agents").glob("aidlc-*")):
+            if client == "claude" or f.suffix == ".toml":
+                out[home / f".{client}/agents" / f.name] = agent(f) if add else None
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--remove", action="store_true")
+    ap.add_argument("--home", type=Path, default=Path.home())
+    args = ap.parse_args()
+    if not RUNTIME.is_dir():
+        raise SystemExit(f"AI-DLC {VERSION} não está instalado neste computador.")
+    changes = plan(args.home, not args.remove)
+    for path, text in changes.items():
+        old = path.read_text("utf-8") if path.exists() else None
+        if old == text:
+            continue
+        print("remover" if text is None else "criar" if old is None else "alterar", path)
+        if not args.apply:
+            continue
+        if text is None:
+            path.unlink()
+            if path.name == "SKILL.md" and not any(path.parent.iterdir()):
+                path.parent.rmdir()
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + ".aidlc-tmp")
+            tmp.write_text(text, encoding="utf-8", newline="\n")
+            os.replace(tmp, path)
+    if args.apply:
+        if args.remove:
+            shutil.rmtree(CORE, ignore_errors=True)
+        else:
+            render_core()
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("aplicado" if args.apply else "simulação, nada foi alterado")
+
+
+if __name__ == "__main__":
+    main()
