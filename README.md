@@ -179,4 +179,4 @@ A política lista os cenários obrigatórios: `{"unit":"U1","required":["smoke"]
 - **Testar:** `python -B scripts/check_distribution.py`. Em `tests/browser`, use `npm ci`, `npx playwright install chromium` e `npm test`.
 - **Desinstalar:** `python -B engine/install.py --remove --apply`. As pastas `aidlc/` dos projetos são mantidas.
 
-A branch `main` atende o computador pessoal e a `main-work`, o corporativo. Hoje o conteúdo das duas é igual.
+A `main` é a única branch permanente e atende todos os computadores. Este repositório é público: regras internas de empresas não entram aqui.
