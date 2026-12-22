@@ -16,7 +16,7 @@ O comando do agente resolve o projeto nesta ordem:
 2. Variável de ambiente `WHISPER_BOX_ROOT`.
 3. `%USERPROFILE%\Desktop\Dev\whisper-box`.
 
-Isso atende diferentes usuários e às branches `master` e `main-work`, sem fixar o nome do perfil Windows.
+Isso atende diferentes usuários e às branches `main` e `main-work`, sem fixar o nome do perfil Windows.
 
 ## Comando do agente
 
