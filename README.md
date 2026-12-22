@@ -47,3 +47,7 @@ Em Windows, rode `python -B scripts/check_distribution.py`. Esse comando verific
 - Depois de revisar a simulação, use `python scripts/migrate_adapters.py --target DIRETORIO_V2 --apply --backup DIRETORIO_NOVO`. O destino deve ser estável e o backup deve ficar fora dele. Somente arquivos v1 conhecidos são elegíveis. Verifique Codex e Claude em novas sessões antes de aposentar os caminhos anteriores.
 - Para reverter, desative a extensão, restaure a configuração anterior do consumidor e simule `python scripts/migrate_adapters.py --restore DIRETORIO_BACKUP`. Acrescente `--apply` após revisar. Se houver conflito com edição posterior, preserve a edição para revisão. Volte à revisão anterior por PR de reversão e verifique retomada, tickets e evidências.
 - [Whisper](whisper/SKILL.md) e [carreira](talent-agent/agent.md) continuam independentes. Siga o comando de Whisper na branch instalada. A distribuição preserva o executor PowerShell em main e o Python em main-work.
+
+## IDE
+
+[Claude Code e Codex no painel do Zed](docs/zed.md)
