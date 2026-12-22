@@ -1,128 +1,49 @@
-# Agents Workspace
+# Agents Framework v2
 
-Esta pasta organiza prompts, padrões operacionais e artefatos de trabalho por especialidade para agentes de IA.
+Esta distribuição complementa o [AI-DLC oficial](https://github.com/awslabs/aidlc-workflows). O motor seleciona etapas e especialistas, mantém o estado do projeto e conduz as aprovações. O framework acrescenta o contrato de evidências, testes de navegador e migração dos adaptadores locais. Para tarefas simples, responda diretamente.
 
-## Regra Global
-- Todo agente deve atuar de forma pragmática: priorizar clareza, custo-benefício, contexto real, entrega útil e o menor nível de complexidade que resolva o problema com segurança.
+## Preparar um projeto consumidor
 
-## Objetivo
-- Centralizar instruções por papel com nível sênior/especialista.
-- Separar comportamento do agente (`agent.md`) de conhecimento reutilizável (`skills/*.md`).
-- Manter contratos de handoff, contexto compartilhado e validações automatizadas em um único workspace.
+1. Use Git e uma cópia limpa do projeto. Registre o SHA e preserve as configurações locais, inclusive arquivos ignorados. Comece sem credenciais e sem plugins. A versão de referência do [motor](https://github.com/awslabs/aidlc-workflows/releases/tag/v2.12.0) é 2.12.0.
+2. Na raiz do projeto, execute `aidlc config --harness codex` e `aidlc doctor`. Confira o diff, os arquivos novos, permissões de rede, regras Git e hooks antes de confiar no projeto. Siga o [guia do Codex](https://awslabs.github.io/aidlc-workflows/guide/harnesses/codex-cli/) e rode `$aidlc --doctor` em nova sessão. Nunca copie a configuração de projeto inteira para o perfil global.
+3. Inicie com `$aidlc bugfix Corrigir o defeito reproduzido pelo teste de regressão`. Para mudanças maiores use Feature ou Refactor. Retome a iniciativa existente, aceite o plano vigente explicitamente e reavalie mudanças de escopo. Não deduza aprovação de uma resposta técnica. Não autorize merge ou publicação pelo resultado dos testes.
+4. Em Company Apps, inclua as [regras corporativas](docs/company-apps.md) nas instruções do consumidor. Para outros projetos, deixe o perfil inativo. Mantenha fatos de domínio e convenções no projeto. No diário pessoal registre apenas resumo e referência.
 
-## Estrutura
-- `designer/`
-- `product-owner/`
-- `dev-backend/`
-- `dev-frontend/`
-- `code-reviewer/`
-- `qa-engineer/`
-- `qa-browserd/`
-- `data-engineer/`
-- `infra/`
-- `whisper/`
-- `talent-agent/`
-- `guide/`
-- `shared/`
-- `scripts/`
+## Extensão opcional de QA
 
-Cada papel segue a mesma convenção:
-- `agent.md`: missão, postura, entregáveis e barra de qualidade.
-- `skills/`: padrões técnicos, anti-padrões e referências oficiais.
-- `templates/`: esqueletos pragmáticos para começar rápido sem inventar formato.
-- `tools.md`: stack preferencial para reduzir divergência técnica.
+O [plugin](plugins/quality/.aidlc-plugin/plugin.json) acrescenta à persona oficial de qualidade instruções sobre Playwright, diagnóstico opcional via Chrome DevTools MCP e o formato local de evidências. Não inicia auxiliares nem depende de um modelo local. Para testar e construir a partir desta raiz em PowerShell, defina `$projeto` como caminho absoluto do consumidor configurado.
 
-## Regra de Desenho dos Agentes
-- `agent.md` deve ser contexto-first e orientado ao papel.
-- Viés de stack, framework, biblioteca e ferramenta deve viver principalmente em `skills/` e `tools.md`.
-- O agente escolhe tecnologia a partir do problema real, não do prompt-base.
+```powershell
+aidlc plugin validate plugins/quality
+aidlc plugin test plugins/quality --install $projeto --harness codex --json
+aidlc plugin build codex plugins/quality/dist/codex --plugin-root plugins/quality
+```
 
-## Camadas do Framework
-1. Nível de definição: `agent.md`
-2. Nível de conhecimento: `skills/`
-3. Nível de execução: `templates/`, `tools.md`, artifacts de transição e scripts de validação
+O teste compõe uma cópia. Exija grafo compilado, composição idempotente e zero descartes. O build injeta o hook oficial. Para ativação, distribua a saída pelo [mecanismo de plugins do ambiente](https://awslabs.github.io/aidlc-workflows/harness-engineering/10-authoring-a-plugin/), revise a confiança e verifique a persona em sessão nova. Após atualizar o motor, sincronize os plugins e repita o teste. Um build local não ativa o plugin.
 
-## Recursos Compartilhados
+## Verificação da entrega
 
-### `shared/context/`
-- `product-vision.md`: direção do produto e limites de escopo.
-- `domain-glossary.md`: vocabulário comum do domínio.
-- `data-dictionary.md`: entidades, campos e semântica de dados.
+No checkout limpo do produto, execute o validador desta distribuição com Python 3.11+ e Git. A política vem de uma revisão confiável e o relatório vem do executor de testes. Um exemplo de política é `{"unit":"U1","required":["smoke"]}`. O relatório abaixo requer um arquivo real `smoke.log` ao lado do JSON. Substitua o SHA ilustrativo pelo commit completo testado.
 
-### `shared/handoffs/`
-- `product-owner-to-designer.md`
-- `designer-to-dev.md`
-- `dev-to-qa.md`
-- `qa-to-code-review.md`
+```json
+{"unit":"U1","commit":"<git rev-parse HEAD>","scenarios":[
+  {"id":"smoke","status":"pass","evidence":"smoke.log"}
+]}
+```
 
-## Política de Artifacts
-Artifacts existem apenas quando destravam o próximo papel.
+```powershell
+python "$framework/scripts/quality_gate.py" --unit U1 --required policy.json --evidence results.json
+```
 
-### Artifacts obrigatórios de transição
-- `product-owner/stories/`: stories reais por feature.
-- `designer/specs/`: especificações de interface por feature.
-- `designer/flows/`: fluxos de usuário por feature.
+Defina `$framework` como caminho da distribuição. Somente pass (0) libera o teste. Fail (1) e blocked (2) interrompem o avanço. Ausência de ambiente é blocked. O validador verifica consistência e existência de arquivos, não autentica logs nem detecta alterações locais sem commit. Use um checkout de CI isolado e não aceite uma política enfraquecida pelo próprio PR. Configure as verificações obrigatórias no repositório de destino.
 
-### Artifacts opcionais
-- `qa-engineer/test-plans/`: só para features com risco relevante, integração sensível ou regressão cara.
-- `code-reviewer/reviews/`: só quando a mudança exigir rastreabilidade formal de revisão técnica.
-- `infra/plans/`: só quando houver ambiente, deploy, observabilidade, runtime ou operação nova.
+## Validar esta distribuição
 
-### O que não virar artifact por padrão
-- notas genéricas de implementação backend;
-- notas genéricas de implementação frontend;
-- documentação intermediária que não destrava ninguém;
-- duplicação do que já está claro no código, no commit ou no handoff.
+Em Windows, rode `python -B scripts/check_distribution.py`. Esse comando verifica os contratos do validador, dos adaptadores, do pacote e da versão de Whisper presente na branch. Em `tests/browser`, com Node 22+, execute `npm ci`, `npx playwright install chromium` e `npm test`. O exemplo isolado verifica cadastro válido, campo obrigatório e detecção de uma regressão deliberada. Os testes do produto continuam no projeto consumidor.
 
-## Direcionamento Técnico Atual
-- `dev-backend`: engenharia backend orientada a contrato, domínio, dados e operação; a stack específica fica nas skills e Python é hoje a base mais comum do workspace.
-- `dev-frontend`: engenharia de interface orientada a fluxo, estado, acessibilidade, integração e manutenção; a stack específica fica nas skills e em `tools.md`.
-- `code-reviewer`: revisão orientada a risco com foco em regressão, segurança, arquitetura, testes e merge readiness.
-- `qa-engineer`: engenharia de qualidade orientada a risco, evidência e release readiness; ferramentas específicas ficam nas skills e em `tools.md`.
-- `qa-browserd`: execução autônoma de testes E2E via browserd (daemon Playwright + LLM local Ollama); recebe contexto de qualquer agente e devolve relatório estruturado com evidências de browser.
-- `data-engineer`: engenharia de dados orientada a modelagem analítica, confiabilidade, qualidade e governança; a stack específica fica nas skills e em `tools.md`.
-- `infra`: operação orientada a reprodutibilidade, diagnóstico, observabilidade e baixo atrito; escolhas de plataforma ficam nas skills e em `tools.md`.
-- `talent-agent`: gestão de carreira orientada a posicionamento estratégico, storytelling de impacto e otimização para ATS.
+## Migração e reversão
 
-- `whisper`: opera o Whisper Box para transcrever gravações locais; recebe a mídia, inicia o worker, aguarda em código e devolve os caminhos dos resultados ao agente chamador.
-
-## Como usar
-1. Ler o `agent.md` do papel principal.
-2. Ler de 1 a 3 arquivos em `skills/` diretamente relacionados à tarefa.
-3. Consultar `shared/context/` e o handoff aplicável antes de executar.
-4. Produzir artifact real apenas se ele destravar o próximo papel.
-5. Rodar os validadores em `scripts/` antes de avançar de etapa.
-
-## Chamar o agente Whisper
-
-Durante qualquer tarefa, solicite: **Whisper, transcreva a gravação em `C:\Reunioes\gravacao.mp4` e me entregue a saída.**
-
-O agente lê `whisper/agent.md` e usa `whisper/scripts/transcribe.ps1`: o comando encapsula start, submissão, espera e resultado, sem exigir que o usuário execute essas etapas. A inferência pertence ao projeto Whisper Box; a espera roda em código, sem acompanhamento contínuo pelo modelo.
-
-- Contrato do agente: [whisper/agent.md](whisper/agent.md).
-- Dependências e localização configurável do projeto: [whisper/tools.md](whisper/tools.md).
-- Entrada para executores com suporte a skills: [whisper/SKILL.md](whisper/SKILL.md).
-- Retorno ao trabalho original: [shared/handoffs/agent-to-whisper.md](shared/handoffs/agent-to-whisper.md).
-
-Use `-JobId` para acompanhar um trabalho existente. O texto completo só é lido quando a tarefa pedir ata, resumo ou análise. O projeto precisa estar preparado no computador do agente; uma sessão remota sem acesso ao Docker local não executa essa operação.
-
-## Regras de Qualidade
-- Assumir `C:\Users\Igor\Desktop\Dev` como base principal de trabalho.
-- Priorizar contexto local e documentação oficial antes de improvisar.
-- Tratar `skills/` como referência operacional, não como checklist cego.
-- Produzir saídas que possam ser consumidas por outro especialista sem reinterpretação.
-- Sempre explicitar riscos, lacunas e dependências relevantes.
-- Não criar artifact só para "deixar registrado"; artifact sem consumidor é ruído.
-
-## Convenções de Conteúdo
-- Todos os arquivos `.md` devem ficar em UTF-8.
-- Referências externas devem preferir documentação oficial.
-- Quando houver URLs externas, usar o formato `r.jina.ai`.
-- Skills devem privilegiar decisões práticas, padrões, anti-padrões e critérios de aceite.
-
-## Evolução
-- Adicione novas `skills` quando uma especialidade começar a repetir decisões.
-- Adicione novos templates apenas quando reduzirem esforço real e forem reutilizáveis.
-- Evite pastas paralelas com a mesma responsabilidade.
-- Para criar um novo agente, consulte `guide/new-agent.md`.
-- Para entender os gates de validação e handoff, consulte `guide/validation-flows.md`.
+- Antes de trocar uma instalação v1, preserve artefatos fora do Git. Execute `python scripts/migrate_adapters.py` na nova cópia. Revise as entradas MANUAL, incluindo as instruções globais, o caminho do Whisper e as regras de delegação. Evite duas orquestrações.
+- Depois de revisar a simulação, use `python scripts/migrate_adapters.py --target DIRETORIO_V2 --apply --backup DIRETORIO_NOVO`. O destino deve ser estável e o backup deve ficar fora dele. Somente arquivos v1 conhecidos são elegíveis. Verifique Codex e Claude em novas sessões antes de aposentar os caminhos anteriores.
+- Para reverter, desative a extensão, restaure a configuração anterior do consumidor e simule `python scripts/migrate_adapters.py --restore DIRETORIO_BACKUP`. Acrescente `--apply` após revisar. Se houver conflito com edição posterior, preserve a edição para revisão. Volte à revisão anterior por PR de reversão e verifique retomada, tickets e evidências.
+- [Whisper](whisper/SKILL.md) e [carreira](talent-agent/agent.md) continuam independentes. Siga o comando de Whisper na branch instalada. A distribuição preserva o executor PowerShell em master e o Python em main-work.

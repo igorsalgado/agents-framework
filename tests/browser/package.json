@@ -1,0 +1,6 @@
+{
+  "name": "agents-framework-browser-contract",
+  "private": true,
+  "scripts": { "test": "playwright test quality.spec.cjs --workers=1 --trace retain-on-failure" },
+  "devDependencies": { "@playwright/test": "1.66.1" }
+}
