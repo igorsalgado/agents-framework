@@ -7,4 +7,4 @@ Fonte única do método de trabalho dos agentes. Os projetos têm apenas a pasta
 - Use [docs/company-apps.md](docs/company-apps.md) somente nos projetos Company Apps.
 - [Whisper](whisper/SKILL.md) e [carreira](talent-agent/agent.md) têm entradas independentes.
 - Mantenha tickets, credenciais e traces privados fora deste repositório.
-- Ao alterar o framework, rode `python -B scripts/check_distribution.py`. A `main` é a única branch permanente e atende todos os computadores.
+- Ao alterar o framework, rode `python -B scripts/check_distribution.py`. A `main` é a base comum, com um estado por projeto. A `main-work` é o fluxo de workspace e tickets, e recebe a `main` por merge. Não leve o fluxo da `main-work` para a `main`.

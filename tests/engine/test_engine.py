@@ -115,6 +115,18 @@ class Install(unittest.TestCase):
             done = subprocess.run(shell, input=event, capture_output=True, timeout=60)
             self.assertEqual(done.returncode, 0, (shell, done.stderr))
 
+    @unittest.skipUnless(sys.platform == "win32", "caminho curto do Windows")
+    def test_codex_command_uses_short_path_when_available(self):
+        with tempfile.TemporaryDirectory(prefix="com espaço ") as tmp:
+            path = Path(tmp) / "gate.py"
+            path.touch()
+            try:
+                line = install.hook_command("codex", "stop", gate=path)
+            except SystemExit:
+                self.skipTest("nomes curtos desligados neste volume")
+            self.assertEqual(len(line.split()), 5)
+            self.assertTrue(Path(line.split()[2]).samefile(path))
+
     def test_codex_command_refuses_spaces(self):
         with self.assertRaises(SystemExit):
             install.hook_command("codex", "stop", python="C:/Program Files/python.exe")

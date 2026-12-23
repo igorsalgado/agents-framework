@@ -70,14 +70,24 @@ def render_core():
             f.write_text(text, encoding="utf-8", newline="\n")
 
 
+def without_spaces(path):
+    """O próprio caminho ou, se ele tiver espaços, a forma curta do Windows (C:/PROGRA~1/...)."""
+    if " " in path and sys.platform == "win32":
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(1024)
+        if 0 < ctypes.windll.kernel32.GetShortPathNameW(path, buffer, 1024) < 1024:
+            path = buffer.value.replace("\\", "/")
+    if " " in path:
+        raise SystemExit(f"Este caminho não pode ter espaços: {path}. Mova o clone ou o Python.")
+    return path
+
+
 def hook_command(client, target, python=sys.executable, gate=HERE / "gate.py"):
-    """No Codex, sem aspas: é a única forma aceita tanto pelo cmd quanto pelo PowerShell. O Claude usa bash."""
+    """Sem aspas: é a única forma aceita tanto pelo cmd quanto pelo PowerShell. O Claude usa bash."""
     python, gate = Path(python).as_posix(), Path(gate).as_posix()
     if client == "claude":
         return f'"{python}" -B "{gate}" {client} {target}'
-    if " " in python + gate:
-        raise SystemExit(f"O Codex não aceita espaços nestes caminhos: {python} e {gate}. Mova o clone ou o Python.")
-    return f"{python} -B {gate} {client} {target}"
+    return f"{without_spaces(python)} -B {without_spaces(gate)} {client} {target}"
 
 
 def merge_hooks(current, client, add):
