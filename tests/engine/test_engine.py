@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -104,6 +105,20 @@ class Install(unittest.TestCase):
             self.assertEqual(json.dumps(install.merge_hooks(json.loads(text), client, True)), text)
             clean = install.merge_hooks(json.loads(text), client, False)
             self.assertEqual(clean, {"env": {"A": "1"}, "hooks": {"UserPromptSubmit": [{"hooks": [other]}]}})
+
+    @unittest.skipUnless(sys.platform == "win32", "shells do Windows")
+    def test_codex_command_runs_in_windows_shells(self):
+        line = install.hook_command("codex", "session-start")
+        event = json.dumps({"cwd": tempfile.gettempdir()}).encode()
+        for shell in (["cmd.exe", "/C", line], f'cmd.exe /C "{line}"',
+                      ["powershell.exe", "-NoProfile", "-Command", line]):
+            done = subprocess.run(shell, input=event, capture_output=True, timeout=60)
+            self.assertEqual(done.returncode, 0, (shell, done.stderr))
+
+    def test_codex_command_refuses_spaces(self):
+        with self.assertRaises(SystemExit):
+            install.hook_command("codex", "stop", python="C:/Program Files/python.exe")
+        self.assertIn('"C:/Program Files/python.exe"', install.hook_command("claude", "stop", "C:/Program Files/python.exe"))
 
 
 if __name__ == "__main__":

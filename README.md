@@ -11,7 +11,7 @@ Fonte única de verdade para trabalhar com agentes de IA em projetos de software
 
 ## Instalar
 
-A instalação é feita uma vez por computador. Requer Windows, Git, Python 3.11+ e o [AI-DLC](https://github.com/awslabs/aidlc-workflows/releases) na versão indicada em [engine/VERSION](engine/VERSION). Clone este repositório dentro da pasta onde ficam seus projetos, porque ela define o alcance do framework.
+A instalação é feita uma vez por computador. Requer Windows, Git, Python 3.11+ e o [AI-DLC](https://github.com/awslabs/aidlc-workflows/releases) na versão indicada em [engine/VERSION](engine/VERSION). Clone este repositório dentro da pasta onde ficam seus projetos, porque ela define o alcance do framework. No Codex, os caminhos do clone e do Python não podem ter espaços.
 
 ### Com um agente
 

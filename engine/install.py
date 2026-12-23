@@ -13,7 +13,7 @@ VERSION = (HERE / "VERSION").read_text("utf-8").strip()
 RUNTIME = Path(os.environ.get("LOCALAPPDATA", "")) / "aidlc/versions" / VERSION / "runtime"
 PARTS = "agents|aidlc-common|knowledge|rules|aidlc-rules|scopes|sensors|skills|tools|CLAUDE\\.md|onboarding\\.md"
 REL = re.compile(r"(?<![\w~/\\.>])\.(claude|codex|agents)/(?=(?:" + PARTS + r")\b)")
-OURS = re.compile(r"/engine/gate\.py\"")
+OURS = re.compile(r"/engine/gate\.py\"? ")
 BEGIN, END = "# BEGIN agents-framework aidlc", "# END agents-framework aidlc"
 
 
@@ -70,6 +70,16 @@ def render_core():
             f.write_text(text, encoding="utf-8", newline="\n")
 
 
+def hook_command(client, target, python=sys.executable, gate=HERE / "gate.py"):
+    """No Codex, sem aspas: é a única forma aceita tanto pelo cmd quanto pelo PowerShell. O Claude usa bash."""
+    python, gate = Path(python).as_posix(), Path(gate).as_posix()
+    if client == "claude":
+        return f'"{python}" -B "{gate}" {client} {target}'
+    if " " in python + gate:
+        raise SystemExit(f"O Codex não aceita espaços nestes caminhos: {python} e {gate}. Mova o clone ou o Python.")
+    return f"{python} -B {gate} {client} {target}"
+
+
 def merge_hooks(current, client, add):
     hooks = current.setdefault("hooks", {})
     for event in list(hooks):
@@ -84,8 +94,7 @@ def merge_hooks(current, client, add):
         for event, groups in shipped.items():
             for group in groups:
                 for h in group["hooks"]:
-                    target = h["command"].split()[-1]
-                    h["command"] = f'"{Path(sys.executable).as_posix()}" -B "{HERE.as_posix()}/gate.py" {client} {target}'
+                    h["command"] = hook_command(client, h["command"].split()[-1])
                 hooks.setdefault(event, []).append(group)
     return current
 
