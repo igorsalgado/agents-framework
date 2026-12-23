@@ -17,8 +17,8 @@ O pedido define o caminho. Pergunta ou análise não altera produto nem abre ini
 ## Ticket para desenvolver
 
 1. Crie a iniciativa com o número no nome, os projetos afetados e a trava rígida: `--label "<número> <resumo>" --repos <projeto,...> --guard-policy strict`. Inclua no pedido o link e o conteúdo do ticket.
-2. Uma sessão nova pode abrir com a iniciativa de outro ticket ativa. Confira o número antes de continuar e, se for outro, troque ou crie a correta. Nunca grave o trabalho de um ticket na iniciativa de outro.
-3. Um ticket é uma iniciativa, mesmo quando envolve vários projetos. Tickets simultâneos no mesmo projeto usam worktrees, e `--repos` recebe o nome da pasta da worktree.
+2. Uma sessão nova pode abrir com a iniciativa de outro ticket ativa. Confira o número antes de continuar e, se for outro, troque ou crie a correta. Nunca grave o trabalho de um ticket na iniciativa de outro. Cada conversa cuida de um só ticket: para trabalhar em outro ao mesmo tempo, abra outra sessão.
+3. Um ticket é uma iniciativa, mesmo quando envolve vários projetos. Tickets simultâneos no mesmo projeto usam worktrees criadas dentro da pasta do workspace, como `<workspace>/<projeto>-<número>`, e `--repos` recebe o nome dessa pasta. Uma worktree fora do workspace teria um estado separado.
 4. A iniciativa, em `aidlc/` na pasta do workspace, é o único registro: requisitos, perguntas, plano, aceite, testes e evidências. Não crie `ticket.md`, `review.md`, `action.md`, `pr-ticket.md` nem `review-pr.md`.
 5. Sem aceite do plano, o produto não é editado.
 6. O texto do PR é escrito a partir da iniciativa, quando a pessoa pedir.

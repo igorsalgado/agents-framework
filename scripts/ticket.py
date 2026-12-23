@@ -7,7 +7,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-LOCAL = Path(__file__).resolve().parents[1] / "engine/local.json"
+ENGINE = Path(__file__).resolve().parents[1] / "engine"
+LOCAL = ENGINE / "local.json"
+sys.path.insert(0, str(ENGINE))
+from gate import repositories  # noqa: E402
 
 
 def ticket_id(text):
@@ -23,8 +26,7 @@ def branch(project):
 
 def projects(work):
     """Projetos do workspace e sua branch, sem repetir atalhos de pasta."""
-    found = {git.parent.resolve() for git in work.glob("*/.git")}
-    repos = sorted(p for p in found if p.is_relative_to(work))
+    repos = repositories(work)
     with ThreadPoolExecutor(8) as pool:
         return dict(zip(repos, pool.map(branch, repos)))
 
@@ -32,7 +34,8 @@ def projects(work):
 def initiatives(work):
     """Iniciativas do AI-DLC no workspace e as que ficaram abertas dentro de um projeto."""
     found = []
-    for pattern in ("aidlc/spaces/*/intents/intents.json", "*/aidlc/spaces/*/intents/intents.json"):
+    for pattern in ("aidlc/spaces/*/intents/intents.json", "*/aidlc/spaces/*/intents/intents.json",
+                    "*/*/aidlc/spaces/*/intents/intents.json"):
         for path in work.glob(pattern):
             root = path.parents[4]
             if root == root.resolve():
@@ -47,7 +50,7 @@ def find(work, number, repos, intents=()):
         folder = project / ".vscode/.ticket" / number
         files = sorted(f.name for f in folder.glob("*.md") if f.stat().st_size) if folder.is_dir() else []
         if folder.is_dir() or number in current:
-            rows.append({"projeto": project.name, "branch": current, "branch_do_ticket": number in current,
+            rows.append({"projeto": project.relative_to(work).as_posix(), "branch": current, "branch_do_ticket": number in current,
                          "historico": folder.as_posix() if folder.is_dir() else None, "arquivos": files})
     backlog = [f.as_posix() for f in (work / f"tickets-backlog/{number}.md",
                                       work / f"tickets-backlog/review-{number}.md") if f.is_file()]

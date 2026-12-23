@@ -23,13 +23,13 @@ python -B engine/install.py --workspace "C:/caminho/dos/projetos" --apply   # in
 python -B scripts/ticket.py <links ou números>                              # localiza os registros
 ```
 
-Com `--workspace`, só os projetos dessa pasta são atendidos. O caminho fica em `engine/local.json`, e regras internas ficam em `local/`. Os dois estão fora do Git, porque este repositório é público.
+Com `--workspace`, só os projetos dessa pasta são atendidos. Eles podem estar soltos ou em uma pasta de grupo (`grupo/projeto`). `Notes`, `_backups` e pastas com `.obsidian` ou `.no-aidlc` ficam de fora. O caminho fica em `engine/local.json`, e regras internas ficam em `local/`. Os dois estão fora do Git, porque este repositório é público.
 
 Para receber novidades: `git fetch`, depois `git merge origin/main` nesta branch, os testes e a instalação de novo.
 
 ## Instalar
 
-A instalação é feita uma vez por computador. Requer Windows, Git, Python 3.11+ e o [AI-DLC](https://github.com/awslabs/aidlc-workflows/releases) na versão indicada em [engine/VERSION](engine/VERSION). Clone este repositório dentro da pasta onde ficam seus projetos, porque ela define o alcance do framework.
+A instalação é feita uma vez por computador. Requer Windows, Git, Python 3.11+ e o [AI-DLC](https://github.com/awslabs/aidlc-workflows/releases) na versão indicada em [engine/VERSION](engine/VERSION). Clone este repositório dentro da pasta onde ficam seus projetos, porque ela define o alcance do framework. Se o caminho do clone ou do Python tiver espaços, o instalador usa a forma curta do Windows e avisa quando ela não existir.
 
 ### Com um agente
 
@@ -199,4 +199,4 @@ A política lista os cenários obrigatórios: `{"unit":"U1","required":["smoke"]
 - **Testar:** `python -B scripts/check_distribution.py`. Em `tests/browser`, use `npm ci`, `npx playwright install chromium` e `npm test`.
 - **Desinstalar:** `python -B engine/install.py --remove --apply`. As pastas `aidlc/` dos projetos são mantidas.
 
-A `main` é a base comum e a `main-work` é a adaptação descrita no início. Este repositório é público: regras internas de empresas não entram aqui.
+A `main` mantém um estado por projeto e é a base comum. Esta branch, a `main-work`, é outro fluxo, descrito no início. O que serve às duas entra na `main` e chega aqui por merge, nunca o contrário. Este repositório é público: regras internas de empresas não entram aqui.

@@ -20,6 +20,7 @@ Esta pasta guarda somente memória, decisões e estado do projeto. Fica fora do 
 """
 
 LOCAL = HERE / "local.json"
+IGNORED = ("Notes", "_backups")
 LINK = """# AI-DLC
 
 Este projeto faz parte de um workspace com vários projetos. O estado e as decisões ficam em um só lugar:
@@ -37,26 +38,52 @@ def workspace():
     return Path(json.loads(LOCAL.read_text("utf-8"))["workspace"]).resolve() if LOCAL.is_file() else None
 
 
+def skipped(path, work):
+    """Pastas do workspace que o framework não atende: notas, backups e o que tiver .no-aidlc ou .obsidian."""
+    parts = path.relative_to(work).parts
+    return bool(parts) and parts[0] in IGNORED or any(
+        (p / m).exists() for p in (path, *path.parents) if p.is_relative_to(work) for m in (".no-aidlc", ".obsidian"))
+
+
+def repositories(work):
+    """Projetos do workspace, soltos ou em uma pasta de grupo, sem repetir atalhos de pasta."""
+    top = {git.parent for git in work.glob("*/.git")}
+    nested = {git.parent for git in work.glob("*/*/.git") if git.parent.parent not in top}
+    return sorted(p for p in top | nested if p.resolve() == p)
+
+
+def has_open_initiative(project):
+    """Iniciativa própria ainda aberta. Registro ilegível conta como aberto, para não trocar o estado por engano."""
+    for path in project.glob("aidlc/spaces/*/intents/intents.json"):
+        try:
+            if any(str(i.get("status")).strip().lower() != "complete" for i in json.loads(path.read_text("utf-8"))):
+                return True
+        except (ValueError, AttributeError, TypeError, OSError):
+            return True
+    return False
+
+
 def locate_in(cwd, work):
-    """Raiz do estado quando há workspace: ele próprio, salvo iniciativa antiga dentro do projeto."""
+    """Raiz do estado quando há workspace: ele próprio, salvo iniciativa ainda aberta dentro do projeto."""
     here = Path(cwd).resolve()
     chain = [here, *here.parents]
     repo = next((p for p in chain if (p / ".git").exists()), None)
     if not here.is_relative_to(work):
-        inside = repo and main_repo(repo / ".git").is_relative_to(work)
+        origin = repo and main_repo(repo / ".git")
+        inside = origin and origin.is_relative_to(work) and not skipped(origin, work)
         return repo if inside and not (repo / ".no-aidlc").exists() else None
-    below = [p for p in chain if p != work and p.is_relative_to(work)]
-    if any((p / ".no-aidlc").exists() for p in (*below, work)):
+    if skipped(here, work):
         return None
-    return next((p for p in below if any(p.glob("aidlc/spaces/*/intents/intents.json"))), work)
+    below = [p for p in chain if p != work and p.is_relative_to(work)]
+    return next((p for p in below if has_open_initiative(p)), work)
 
 
 def link_projects(work):
     """Cria o ponteiro em cada projeto do workspace. A regra do Git global ignora a pasta."""
     text = LINK.format(rules=HERE.as_posix(), work=work.as_posix())
-    for git in work.glob("*/.git"):
-        path = git.parent / "aidlc/framework.md"
-        if git.parent.is_symlink() or (git.parent / ".no-aidlc").exists():
+    for project in repositories(work):
+        path = project / "aidlc/framework.md"
+        if skipped(project, work) or has_open_initiative(project):
             continue
         if not path.is_file() or path.read_text("utf-8") != text:
             path.parent.mkdir(exist_ok=True)
@@ -98,7 +125,7 @@ def locate(cwd, dev=DEV):
     chain = [here, *here.parents]
     repo = next((p for p in chain if (p / ".git").exists()), None)
     origin = main_repo(repo / ".git") if repo else here
-    if origin == dev or not origin.is_relative_to(dev) or origin.relative_to(dev).parts[0] in ("Notes", "_backups"):
+    if origin == dev or not origin.is_relative_to(dev) or origin.relative_to(dev).parts[0] in IGNORED:
         return None
     root = next((p for p in chain if p != dev and p.is_relative_to(dev) and (p / "aidlc/spaces").is_dir()), repo)
     if root is None or any((p / m).exists() for p in {root, repo or root} for m in (".no-aidlc", ".obsidian")):

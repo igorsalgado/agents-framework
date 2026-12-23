@@ -14,7 +14,7 @@ VERSION = (HERE / "VERSION").read_text("utf-8").strip()
 RUNTIME = Path(os.environ.get("LOCALAPPDATA", "")) / "aidlc/versions" / VERSION / "runtime"
 PARTS = "agents|aidlc-common|knowledge|rules|aidlc-rules|scopes|sensors|skills|tools|CLAUDE\\.md|onboarding\\.md"
 REL = re.compile(r"(?:(?<![\w~/\\.>])|(?<=file://))\.(claude|codex|agents|kiro)/(?=(?:" + PARTS + r")\b)")
-OURS = re.compile(r"/engine/gate\.py\"")
+OURS = re.compile(r"/engine/gate\.py\"? ")
 CLIENTS = {"claude": ".claude", "codex": ".codex", "kiro-ide": ".kiro"}
 OWNER = {".claude": "claude", ".codex": "codex", ".agents": "codex", ".kiro": "kiro-ide"}
 BEGIN, END = "# BEGIN agents-framework aidlc", "# END agents-framework aidlc"
@@ -72,6 +72,26 @@ def render_core():
             f.write_text(text, encoding="utf-8", newline="\n")
 
 
+def without_spaces(path):
+    """O próprio caminho ou, se ele tiver espaços, a forma curta do Windows (C:/PROGRA~1/...)."""
+    if " " in path and sys.platform == "win32":
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(1024)
+        if 0 < ctypes.windll.kernel32.GetShortPathNameW(path, buffer, 1024) < 1024:
+            path = buffer.value.replace("\\", "/")
+    if " " in path:
+        raise SystemExit(f"Este caminho não pode ter espaços: {path}. Mova o clone ou o Python.")
+    return path
+
+
+def hook_command(client, target, python=sys.executable, gate=HERE / "gate.py"):
+    """Sem aspas: é a única forma aceita tanto pelo cmd quanto pelo PowerShell. O Claude usa bash."""
+    python, gate = Path(python).as_posix(), Path(gate).as_posix()
+    if client == "claude":
+        return f'"{python}" -B "{gate}" {client} {target}'
+    return f"{without_spaces(python)} -B {without_spaces(gate)} {client} {target}"
+
+
 def merge_hooks(current, client, add):
     hooks = current.setdefault("hooks", {})
     for event in list(hooks):
@@ -86,27 +106,15 @@ def merge_hooks(current, client, add):
         for event, groups in shipped.items():
             for group in groups:
                 for h in group["hooks"]:
-                    target = h["command"].split()[-1]
-                    h["command"] = f'"{Path(sys.executable).as_posix()}" -B "{HERE.as_posix()}/gate.py" {client} {target}'
+                    h["command"] = hook_command(client, h["command"].split()[-1])
                 hooks.setdefault(event, []).append(group)
     return current
-
-
-def kiro_command(target):
-    """Sem aspas no executável: o Kiro pode usar PowerShell, que não executa um texto entre aspas."""
-    exe = Path(sys.executable).as_posix()
-    if " " in exe:
-        import ctypes
-        buffer = ctypes.create_unicode_buffer(520)
-        if ctypes.windll.kernel32.GetShortPathNameW(sys.executable, buffer, 520):
-            exe = buffer.value.replace("\\", "/")
-    return f'{exe} -B "{HERE.as_posix()}/gate.py" kiro-ide {target}'
 
 
 def kiro_hook(path):
     data = json.loads(path.read_text("utf-8"))
     for h in data["hooks"]:
-        h["action"]["command"] = kiro_command(h["action"]["command"].split()[-1])
+        h["action"]["command"] = hook_command("kiro-ide", h["action"]["command"].split()[-1])
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 

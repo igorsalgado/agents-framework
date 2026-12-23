@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -82,11 +83,39 @@ class Workspace(unittest.TestCase):
             self.assertEqual(gate.locate_in(self.work / p, self.work), self.work, p)
         self.assertIsNone(gate.locate_in(self.work.parent, self.work))
 
-    def test_open_initiative_in_project_is_kept(self):
+    def test_only_open_initiative_keeps_the_project_state(self):
         (self.work / "a/aidlc/spaces/default/intents").mkdir(parents=True)
-        self.assertEqual(gate.locate_in(self.work / "a", self.work), self.work)
-        (self.work / "a/aidlc/spaces/default/intents/intents.json").write_text("[]")
-        self.assertEqual(gate.locate_in(self.work / "a/src", self.work), self.work / "a")
+        record, pointer = self.work / "a/aidlc/spaces/default/intents/intents.json", self.work / "a/aidlc/framework.md"
+        for text, own in ((None, False), ("[]", False), ('[{"status": "complete"}]', False), ("{quebrado", True),
+                          ('[{"status": "complete"}, {"status": "in-flight"}]', True)):
+            if text is not None:
+                record.write_text(text)
+            self.assertEqual(gate.locate_in(self.work / "a/src", self.work), self.work / "a" if own else self.work, text)
+        gate.install_pointer(self.work / "a", ignore=False)
+        gate.link_projects(self.work)
+        self.assertEqual(pointer.read_text("utf-8"), gate.POINTER)
+        record.write_text('[{"status": "complete"}]')
+        gate.link_projects(self.work)
+        self.assertIn(self.work.as_posix(), pointer.read_text("utf-8"))
+
+    def test_grouped_projects_and_ignored_folders(self):
+        for p in ("grupo/c/.git", "a/vendor/.git", "Notes/.git", "_backups/x/.git", "cofre/.git", "cofre/.obsidian"):
+            (self.work / p).mkdir(parents=True)
+        gate.link_projects(self.work)
+        self.assertTrue((self.work / "grupo/c/aidlc/framework.md").is_file())
+        for p in ("a/vendor", "Notes", "_backups/x", "cofre"):
+            self.assertFalse((self.work / p / "aidlc").exists(), p)
+        for p in ("Notes", "_backups/x", "cofre"):
+            self.assertIsNone(gate.locate_in(self.work / p, self.work), p)
+        self.assertEqual(gate.locate_in(self.work / "grupo/c", self.work), self.work)
+        found = [p.relative_to(self.work).as_posix() for p in ticket.projects(self.work)]
+        self.assertIn("grupo/c", found)
+
+    def test_worktree_inside_the_workspace_shares_the_state(self):
+        tree = self.work / "a-123"
+        tree.mkdir()
+        (tree / ".git").write_text(f"gitdir: {self.work.as_posix()}/a/.git/worktrees/w\n", encoding="utf-8")
+        self.assertEqual(gate.locate_in(tree, self.work), self.work)
 
     def test_opt_out_and_outside_worktree(self):
         (self.work / "b/.no-aidlc").touch()
@@ -122,8 +151,8 @@ class Workspace(unittest.TestCase):
 
 class Tickets(unittest.TestCase):
     def test_reads_links_and_numbers(self):
-        for text in ("https://x.monday.com/boards/123456789/pulses/13699839850?a=1", "13699839850", "#13699839850"):
-            self.assertEqual(ticket.ticket_id(text), "13699839850")
+        for text in ("https://x.monday.com/boards/123456789/pulses/1234567890?a=1", "1234567890", "#1234567890"):
+            self.assertEqual(ticket.ticket_id(text), "1234567890")
         self.assertIsNone(ticket.ticket_id("https://x.monday.com/boards/123456789"))
 
     def test_finds_records_and_puts_ticket_branch_first(self):
@@ -188,8 +217,8 @@ class Install(unittest.TestCase):
         self.assertTrue(files)
         for f in files:
             command = json.loads(install.kiro_hook(f))["hooks"][0]["action"]["command"]
-            self.assertIn("gate.py\" kiro-ide ", command)
-            self.assertFalse(command.startswith('"'))
+            self.assertIn("gate.py kiro-ide ", command)
+            self.assertNotIn('"', command)
 
     @unittest.skipUnless(install.RUNTIME.is_dir(), "motor não instalado")
     def test_hooks_keep_foreign_entries(self):
@@ -204,6 +233,32 @@ class Install(unittest.TestCase):
             self.assertEqual(json.dumps(install.merge_hooks(json.loads(text), client, True)), text)
             clean = install.merge_hooks(json.loads(text), client, False)
             self.assertEqual(clean, {"env": {"A": "1"}, "hooks": {"UserPromptSubmit": [{"hooks": [other]}]}})
+
+    @unittest.skipUnless(sys.platform == "win32", "shells do Windows")
+    def test_codex_command_runs_in_windows_shells(self):
+        line = install.hook_command("codex", "session-start")
+        event = json.dumps({"cwd": tempfile.gettempdir()}).encode()
+        for shell in (["cmd.exe", "/C", line], f'cmd.exe /C "{line}"',
+                      ["powershell.exe", "-NoProfile", "-Command", line]):
+            done = subprocess.run(shell, input=event, capture_output=True, timeout=60)
+            self.assertEqual(done.returncode, 0, (shell, done.stderr))
+
+    @unittest.skipUnless(sys.platform == "win32", "caminho curto do Windows")
+    def test_codex_command_uses_short_path_when_available(self):
+        with tempfile.TemporaryDirectory(prefix="com espaço ") as tmp:
+            path = Path(tmp) / "gate.py"
+            path.touch()
+            try:
+                line = install.hook_command("codex", "stop", gate=path)
+            except SystemExit:
+                self.skipTest("nomes curtos desligados neste volume")
+            self.assertEqual(len(line.split()), 5)
+            self.assertTrue(Path(line.split()[2]).samefile(path))
+
+    def test_codex_command_refuses_spaces(self):
+        with self.assertRaises(SystemExit):
+            install.hook_command("codex", "stop", python="C:/Program Files/python.exe")
+        self.assertIn('"C:/Program Files/python.exe"', install.hook_command("claude", "stop", "C:/Program Files/python.exe"))
 
 
 if __name__ == "__main__":
