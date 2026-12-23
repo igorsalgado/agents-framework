@@ -145,6 +145,7 @@ As regras completas estão em [engine/rules.md](engine/rules.md).
 Consequências desse modelo:
 
 - O estado existe só no computador. Outra máquina ou uma worktree nova começa sem ele.
+- Uma worktree com iniciativa aberta fica travada (`git worktree lock`), porque removê-la apagaria `aidlc/`. A trava sai quando a iniciativa é concluída ou arquivada. Para descartar mesmo assim, use `git worktree unlock <pasta>`.
 - `aidlc config` não deve ser executado nos projetos, porque copia o motor para dentro deles.
 - `aidlc doctor` acusa a falta dessa cópia. Neste modelo, isso é esperado.
 - O nome da pasta `aidlc/` é fixo no motor.

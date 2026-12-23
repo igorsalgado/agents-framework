@@ -18,6 +18,8 @@ O motor e as regras deste projeto ficam no agents-framework:
 Esta pasta guarda somente memória, decisões e estado do projeto. Fica fora do Git, pelo .gitignore.
 """
 
+LOCK = "AI-DLC: iniciativa aberta em aidlc/. Conclua ou arquive a iniciativa antes de remover."
+
 
 def main_repo(git):
     """Pasta do repositório principal. Uma worktree aponta para ele por um arquivo .git."""
@@ -67,6 +69,37 @@ def install_pointer(root):
     return created
 
 
+def has_open_initiative(project):
+    """Iniciativa ainda aberta na pasta. Registro ilegível conta como aberto, para não perder nada por engano."""
+    for path in project.glob("aidlc/spaces/*/intents/intents.json"):
+        try:
+            if any(str(i.get("status")).strip().lower() not in ("complete", "archived")
+                   for i in json.loads(path.read_text("utf-8"))):
+                return True
+        except (ValueError, AttributeError, TypeError, OSError):
+            return True
+    return False
+
+
+def protect_worktree(root):
+    """Trava a worktree com iniciativa aberta. Removê-la apagaria aidlc/ sem aviso, porque o Git ignora a pasta."""
+    git = root / ".git"
+    if not git.is_file():
+        return
+    data = (root / git.read_text("utf-8").strip().removeprefix("gitdir:").strip()).resolve()
+    if data.parent.name != "worktrees":
+        return
+    locked, opened = data / "locked", has_open_initiative(root)
+    if opened and not locked.exists():
+        action = ["lock", "--reason", LOCK]
+    elif not opened and locked.is_file() and locked.read_text("utf-8", "replace").strip() == LOCK:
+        action = ["unlock"]
+    else:
+        return
+    subprocess.run(["git", "worktree", *action, str(root)], cwd=root, capture_output=True, timeout=20,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def forward(client, target, root, raw):
     env = dict(os.environ, AIDLC_HARNESS_NAME=client, AIDLC_HARNESS_DIR="." + client,
                AIDLC_PROJECT_DIR=str(root))
@@ -88,6 +121,11 @@ def main(client, target):
                  "hook_event_name": "SessionStart", "source": "startup"}
         forward(client, "session-start", root, json.dumps(start).encode())
     result = forward(client, target, root, raw)
+    if target in ("session-start", "continue-workflow", "session-end"):
+        try:
+            protect_worktree(root)
+        except (OSError, subprocess.SubprocessError):
+            pass  # A trava é um cuidado extra e não pode derrubar o hook.
     sys.stdout.buffer.write(result.stdout)
     sys.stderr.buffer.write(result.stderr)
     return result.returncode
