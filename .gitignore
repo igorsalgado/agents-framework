@@ -10,3 +10,7 @@ playwright-report/
 
 # Motor gerado por engine/install.py
 /engine/core/
+
+# Configuração e critérios deste computador
+/engine/local.json
+/local/

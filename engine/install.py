@@ -9,18 +9,20 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE / "core"
+LOCAL = HERE / "local.json"
 VERSION = (HERE / "VERSION").read_text("utf-8").strip()
 RUNTIME = Path(os.environ.get("LOCALAPPDATA", "")) / "aidlc/versions" / VERSION / "runtime"
 PARTS = "agents|aidlc-common|knowledge|rules|aidlc-rules|scopes|sensors|skills|tools|CLAUDE\\.md|onboarding\\.md"
-REL = re.compile(r"(?<![\w~/\\.>])\.(claude|codex|agents)/(?=(?:" + PARTS + r")\b)")
+REL = re.compile(r"(?:(?<![\w~/\\.>])|(?<=file://))\.(claude|codex|agents|kiro)/(?=(?:" + PARTS + r")\b)")
 OURS = re.compile(r"/engine/gate\.py\"")
+CLIENTS = {"claude": ".claude", "codex": ".codex", "kiro-ide": ".kiro"}
+OWNER = {".claude": "claude", ".codex": "codex", ".agents": "codex", ".kiro": "kiro-ide"}
 BEGIN, END = "# BEGIN agents-framework aidlc", "# END agents-framework aidlc"
 
 
 def absolute(text):
     def swap(m):
-        client = "claude" if m[1] == "claude" else "codex"
-        return f"{(CORE / client).as_posix()}/.{m[1]}/"
+        return f"{(CORE / OWNER['.' + m[1]]).as_posix()}/.{m[1]}/"
     return REL.sub(swap, text)
 
 
@@ -37,9 +39,9 @@ def agent(path):
 
 
 def pointer(client):
-    call = "/aidlc" if client == "claude" else "$aidlc"
-    base = (CORE / client).as_posix()
-    skill = f"{base}/{'.claude' if client == 'claude' else '.agents'}/skills/aidlc/SKILL.md"
+    call = "$aidlc" if client == "codex" else "/aidlc"
+    base, folder = (CORE / client).as_posix(), CLIENTS[client]
+    skill = f"{base}/{'.agents' if client == 'codex' else folder}/skills/aidlc/SKILL.md"
     extra = ("\nPrefixos `.agents/` seguem a mesma regra." if client == "codex" else "")
     return f"""---
 name: aidlc
@@ -51,19 +53,19 @@ description: AI-DLC. Inicia, retoma ou gerencia o ciclo de desenvolvimento de so
 1. Leia `{HERE.as_posix()}/rules.md`. Essas regras prevalecem sobre o texto do motor.
 2. Leia `{skill}` por inteiro e siga-o com os argumentos recebidos por `{call}`.
 
-O motor não fica no projeto. Todo caminho `.{client}/...` citado pelo motor que não exista no projeto está em `{base}/.{client}/...`.{extra}
-Os caminhos `aidlc/...` são sempre do projeto atual.
+O motor não fica no projeto. Todo caminho `{folder}/...` citado pelo motor que não exista no projeto está em `{base}/{folder}/...`.{extra}
+Os caminhos `aidlc/...` são da raiz indicada em `aidlc/framework.md`.
 """
 
 
 def render_core():
     if CORE.exists():
         shutil.rmtree(CORE)
-    for client in ("claude", "codex"):
+    for client in CLIENTS:
         shutil.copytree(RUNTIME / client, CORE / client, ignore=lambda d, names: [
             n for n in names if n in ("aidlc", "hooks", "hooks.json", "settings.json", "config.toml", "trust-seed.toml",
                                       "settings.local.json.example", ".gitignore", ".gitattributes", ".mcp.json",
-                                      "AGENTS.md") and not d.endswith("skills") or n.endswith(".ts")])
+                                      "AGENTS.md", "steering", "settings") and not d.endswith("skills") or n.endswith(".ts")])
     for f in CORE.rglob("*"):
         if f.suffix in (".md", ".toml"):
             text = agent(f) if f.parent.name == "agents" else absolute(f.read_text("utf-8"))
@@ -88,6 +90,24 @@ def merge_hooks(current, client, add):
                     h["command"] = f'"{Path(sys.executable).as_posix()}" -B "{HERE.as_posix()}/gate.py" {client} {target}'
                 hooks.setdefault(event, []).append(group)
     return current
+
+
+def kiro_command(target):
+    """Sem aspas no executável: o Kiro pode usar PowerShell, que não executa um texto entre aspas."""
+    exe = Path(sys.executable).as_posix()
+    if " " in exe:
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(520)
+        if ctypes.windll.kernel32.GetShortPathNameW(sys.executable, buffer, 520):
+            exe = buffer.value.replace("\\", "/")
+    return f'{exe} -B "{HERE.as_posix()}/gate.py" kiro-ide {target}'
+
+
+def kiro_hook(path):
+    data = json.loads(path.read_text("utf-8"))
+    for h in data["hooks"]:
+        h["action"]["command"] = kiro_command(h["action"]["command"].split()[-1])
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
 def codex_env(text, add):
@@ -115,12 +135,16 @@ def plan(home, add):
         out[path] = json.dumps(merge_hooks(data, client, add), ensure_ascii=False, indent=2) + "\n"
     for path, edit in ((home / ".codex/config.toml", codex_env), (home / ".config/git/ignore", git_ignore)):
         out[path] = edit(path.read_text("utf-8") if path.exists() else "", add)
-    skills = {"claude": home / ".claude/skills/aidlc/SKILL.md", "codex": home / ".agents/skills/aidlc/SKILL.md"}
+    skills = {"claude": home / ".claude/skills/aidlc/SKILL.md", "codex": home / ".agents/skills/aidlc/SKILL.md",
+              "kiro-ide": home / ".kiro/skills/aidlc/SKILL.md"}
     for client, path in skills.items():
         out[path] = pointer(client) if add else None
-        for f in sorted((RUNTIME / client / f".{client}/agents").glob("aidlc-*")):
-            if client == "claude" or f.suffix == ".toml":
-                out[home / f".{client}/agents" / f.name] = agent(f) if add else None
+        folder = CLIENTS[client]
+        for f in sorted((RUNTIME / client / folder / "agents").glob("aidlc-*")):
+            if client != "codex" or f.suffix == ".toml":
+                out[home / folder / "agents" / f.name] = agent(f) if add else None
+    for f in sorted((RUNTIME / "kiro-ide/.kiro/hooks").glob("aidlc-*.json")):
+        out[home / ".kiro/hooks" / f.name] = kiro_hook(f) if add else None
     return out
 
 
@@ -129,10 +153,17 @@ def main():
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--remove", action="store_true")
     ap.add_argument("--home", type=Path, default=Path.home())
+    ap.add_argument("--workspace", type=Path, help="pasta que reúne os projetos e guarda um único estado")
     args = ap.parse_args()
     if not RUNTIME.is_dir():
         raise SystemExit(f"AI-DLC {VERSION} não está instalado neste computador.")
     changes = plan(args.home, not args.remove)
+    if args.remove:
+        changes[LOCAL] = None
+    elif args.workspace:
+        if not args.workspace.is_dir():
+            raise SystemExit(f"Pasta não encontrada: {args.workspace}")
+        changes[LOCAL] = json.dumps({"workspace": args.workspace.resolve().as_posix()}, ensure_ascii=False) + "\n"
     for path, text in changes.items():
         old = path.read_text("utf-8") if path.exists() else None
         if old == text:

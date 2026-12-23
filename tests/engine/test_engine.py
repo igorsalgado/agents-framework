@@ -5,8 +5,10 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "engine"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import gate  # noqa: E402
 import install  # noqa: E402
+import ticket  # noqa: E402
 
 
 class Gate(unittest.TestCase):
@@ -67,19 +69,92 @@ class Gate(unittest.TestCase):
         self.assertFalse((self.dev / "grupo/.gitignore").exists())
 
 
+class Workspace(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name).resolve() / "apps"
+        for p in ("a/.git/worktrees/w", "a/src", "b/.git", "solto"):
+            (self.work / p).mkdir(parents=True)
+
+    def test_every_project_shares_the_workspace_state(self):
+        for p in ("", "a", "a/src", "b", "solto"):
+            self.assertEqual(gate.locate_in(self.work / p, self.work), self.work, p)
+        self.assertIsNone(gate.locate_in(self.work.parent, self.work))
+
+    def test_open_initiative_in_project_is_kept(self):
+        (self.work / "a/aidlc/spaces/default/intents").mkdir(parents=True)
+        self.assertEqual(gate.locate_in(self.work / "a", self.work), self.work)
+        (self.work / "a/aidlc/spaces/default/intents/intents.json").write_text("[]")
+        self.assertEqual(gate.locate_in(self.work / "a/src", self.work), self.work / "a")
+
+    def test_opt_out_and_outside_worktree(self):
+        (self.work / "b/.no-aidlc").touch()
+        self.assertIsNone(gate.locate_in(self.work / "b", self.work))
+        tree = self.work.parent / "w"
+        tree.mkdir()
+        (tree / ".git").write_text(f"gitdir: {self.work.as_posix()}/a/.git/worktrees/w\n", encoding="utf-8")
+        self.assertEqual(gate.locate_in(tree, self.work), tree)
+
+    def test_projects_get_only_a_pointer(self):
+        (self.work / "b/.no-aidlc").touch()
+        gate.link_projects(self.work)
+        self.assertEqual([p.name for p in (self.work / "a/aidlc").iterdir()], ["framework.md"])
+        self.assertIn(self.work.as_posix(), (self.work / "a/aidlc/framework.md").read_text("utf-8"))
+        self.assertFalse((self.work / "b/aidlc").exists())
+        self.assertFalse((self.work / "a/.gitignore").exists())
+        gate.install_pointer(self.work, ignore=False)
+        self.assertFalse((self.work / ".gitignore").exists())
+
+    def test_only_local_records_skip_the_guard(self):
+        def check(**given):
+            return gate.is_record({"cwd": str(self.work), "tool_input": given}, self.work)
+        self.assertTrue(check(file_path=str(self.work / "a/.vscode/.ticket/1/action.md")))
+        self.assertTrue(check(path="tickets-backlog/review-1.md"))
+        self.assertTrue(check(command="*** Begin Patch\n*** Add File: a/.vscode/.review/pr-1.md\n+x\n*** End Patch"))
+        for given in ({"path": "a/src/x.php"}, {"path": "a/.vscode/settings.json"}, {},
+                      {"path": "a/.vscode/.ticket/../../src/x.php"}, {"path": "../fora/.vscode/.ticket/x"},
+                      {"command": "rm a/src/x.php", "path": "tickets-backlog/x"},
+                      {"command": "*** Begin Patch\n*** Update File: tickets-backlog/x.md\n"
+                                  "*** Update File: a/src/x.php\n*** End Patch"}):
+            self.assertFalse(check(**given), given)
+
+
+class Tickets(unittest.TestCase):
+    def test_reads_links_and_numbers(self):
+        for text in ("https://x.monday.com/boards/123456789/pulses/13699839850?a=1", "13699839850", "#13699839850"):
+            self.assertEqual(ticket.ticket_id(text), "13699839850")
+        self.assertIsNone(ticket.ticket_id("https://x.monday.com/boards/123456789"))
+
+    def test_finds_records_and_puts_ticket_branch_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp).resolve()
+            for p in ("a", "b"):
+                (work / p / ".vscode/.ticket/1234567").mkdir(parents=True)
+            (work / "a/.vscode/.ticket/1234567/ticket.md").write_text("x")
+            (work / "a/.vscode/.ticket/1234567/review.md").touch()
+            (work / "tickets-backlog").mkdir()
+            (work / "tickets-backlog/1234567.md").write_text("x")
+            got = ticket.find(work, "1234567", {work / "a": "master", work / "b": "sprint/1234567"})
+            self.assertEqual([r["projeto"] for r in got["projetos"]], ["b", "a"])
+            self.assertEqual(got["projetos"][1]["registros"], ["ticket.md"])
+            self.assertEqual(len(got["backlog"]), 1)
+
+
 class Install(unittest.TestCase):
     def test_absolute_paths(self):
         core = install.CORE.as_posix()
         self.assertEqual(install.absolute("`.claude/knowledge/x`"), f"`{core}/claude/.claude/knowledge/x`")
         self.assertEqual(install.absolute(".agents/skills/x"), f"{core}/codex/.agents/skills/x")
-        for same in ("~/.claude/agents/x", ".claude/settings.json", "C:/p/.codex/agents"):
+        self.assertEqual(install.absolute("file://.kiro/knowledge/x"), f"file://{core}/kiro-ide/.kiro/knowledge/x")
+        for same in (".kiro/steering/x.md", "~/.claude/agents/x", ".claude/settings.json", "C:/p/.codex/agents"):
             self.assertEqual(install.absolute(same), same)
 
     @unittest.skipUnless(install.RUNTIME.is_dir(), "motor não instalado")
     def test_quality_overlay_in_both_clients(self):
         import tomllib
-        for client, ext in (("claude", "md"), ("codex", "toml")):
-            text = install.agent(install.RUNTIME / client / f".{client}/agents/aidlc-quality-agent.{ext}")
+        for client, ext in (("claude", "md"), ("codex", "toml"), ("kiro-ide", "md")):
+            text = install.agent(install.RUNTIME / client / install.CLIENTS[client] / f"agents/aidlc-quality-agent.{ext}")
             self.assertIn("Evidências por unidade", text)
             if ext == "toml":
                 self.assertIn("Evidências por unidade", tomllib.loads(text)["developer_instructions"])
@@ -90,6 +165,15 @@ class Install(unittest.TestCase):
             once = edit(base, True)
             self.assertEqual(edit(once, True), once)
             self.assertEqual(edit(once, False), base)
+
+    @unittest.skipUnless(install.RUNTIME.is_dir(), "motor não instalado")
+    def test_kiro_hooks_call_the_gate(self):
+        files = list((install.RUNTIME / "kiro-ide/.kiro/hooks").glob("aidlc-*.json"))
+        self.assertTrue(files)
+        for f in files:
+            command = json.loads(install.kiro_hook(f))["hooks"][0]["action"]["command"]
+            self.assertIn("gate.py\" kiro-ide ", command)
+            self.assertFalse(command.startswith('"'))
 
     @unittest.skipUnless(install.RUNTIME.is_dir(), "motor não instalado")
     def test_hooks_keep_foreign_entries(self):

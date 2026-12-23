@@ -2,7 +2,9 @@
 
 Use somente nos projetos que exigem este contrato, independentemente da branch do framework.
 
-| Registro em `.vscode/.ticket/` | Conteúdo |
+O passo a passo está em [engine/workspace.md](../engine/workspace.md).
+
+| Registro em `.vscode/.ticket/<número>/` | Conteúdo |
 |---|---|
 | ticket.md | Pedido original e ID da iniciativa |
 | review.md | Descoberta, riscos, perguntas e respostas |

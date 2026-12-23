@@ -9,6 +9,24 @@ Fonte única de verdade para trabalhar com agentes de IA em projetos de software
 - [Estrutura](#estrutura)
 - [Manutenção](#manutenção)
 
+## Branch main-work
+
+Esta branch acrescenta à `main`:
+
+- **Kiro**, com hooks, skill e agentes em `~/.kiro`. Selecione o agente `aidlc` no chat.
+- **Workspace com vários projetos.** O estado fica na pasta que os reúne, e cada projeto recebe só um ponteiro em `aidlc/framework.md`, fora do Git. O `.gitignore` dos projetos não é alterado.
+- **Fluxo de tickets, backlog e revisão**, em [engine/workspace.md](engine/workspace.md).
+
+```powershell
+python -B engine/install.py --workspace "C:/caminho/dos/projetos"           # mostra o que muda
+python -B engine/install.py --workspace "C:/caminho/dos/projetos" --apply   # instala
+python -B scripts/ticket.py <links ou números>                              # localiza os registros
+```
+
+Com `--workspace`, só os projetos dessa pasta são atendidos. O caminho fica em `engine/local.json`, e regras internas ficam em `local/`. Os dois estão fora do Git, porque este repositório é público.
+
+Para receber novidades: `git fetch`, depois `git merge origin/main` nesta branch, os testes e a instalação de novo.
+
 ## Instalar
 
 A instalação é feita uma vez por computador. Requer Windows, Git, Python 3.11+ e o [AI-DLC](https://github.com/awslabs/aidlc-workflows/releases) na versão indicada em [engine/VERSION](engine/VERSION). Clone este repositório dentro da pasta onde ficam seus projetos, porque ela define o alcance do framework.
@@ -154,6 +172,8 @@ Consequências desse modelo:
 | Caminho | Conteúdo |
 |---|---|
 | `engine/rules.md` | regras globais |
+| `engine/workspace.md` | fluxo de tickets, backlog e revisão |
+| `scripts/ticket.py` | localiza os registros de um ticket |
 | `engine/install.py` | instalação no perfil do usuário |
 | `engine/gate.py` | cria o ponteiro, atualiza o `.gitignore` e liga cada sessão ao motor |
 | `engine/overlays/` | complementos dos especialistas |
@@ -179,4 +199,4 @@ A política lista os cenários obrigatórios: `{"unit":"U1","required":["smoke"]
 - **Testar:** `python -B scripts/check_distribution.py`. Em `tests/browser`, use `npm ci`, `npx playwright install chromium` e `npm test`.
 - **Desinstalar:** `python -B engine/install.py --remove --apply`. As pastas `aidlc/` dos projetos são mantidas.
 
-A `main` é a única branch permanente e atende todos os computadores. Este repositório é público: regras internas de empresas não entram aqui.
+A `main` é a base comum e a `main-work` é a adaptação descrita no início. Este repositório é público: regras internas de empresas não entram aqui.
