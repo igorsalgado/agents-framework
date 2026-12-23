@@ -137,8 +137,24 @@ class Tickets(unittest.TestCase):
             (work / "tickets-backlog/1234567.md").write_text("x")
             got = ticket.find(work, "1234567", {work / "a": "master", work / "b": "sprint/1234567"})
             self.assertEqual([r["projeto"] for r in got["projetos"]], ["b", "a"])
-            self.assertEqual(got["projetos"][1]["registros"], ["ticket.md"])
+            self.assertEqual(got["projetos"][1]["arquivos"], ["ticket.md"])
             self.assertEqual(len(got["backlog"]), 1)
+            self.assertEqual(got["iniciativas"], [])
+
+    def test_finds_initiatives_in_workspace_and_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp).resolve()
+            for root, name in ((work, "261223-1234567-x"), (work / "a", "261222-7654321-y")):
+                folder = root / "aidlc/spaces/default/intents"
+                folder.mkdir(parents=True)
+                (folder / "intents.json").write_text(json.dumps([{"dirName": name, "status": "in-flight"}]))
+            got = ticket.find(work, "1234567", {}, ticket.initiatives(work))
+            self.assertEqual([i["nome"] for i in got["iniciativas"]], ["261223-1234567-x"])
+            self.assertEqual(ticket.find(work, "7654321", {}, ticket.initiatives(work))["iniciativas"][0]["raiz"],
+                             (work / "a").as_posix())
+            by_branch = ticket.find(work, "5555555", {work / "a": "poc/5555555"}, ticket.initiatives(work))
+            self.assertEqual([i["nome"] for i in by_branch["iniciativas"]], ["261222-7654321-y"])
+            self.assertEqual(ticket.find(work, "9999999", {}, ticket.initiatives(work))["projetos"], [])
 
 
 class Install(unittest.TestCase):

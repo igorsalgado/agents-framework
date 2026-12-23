@@ -1,4 +1,4 @@
-"""Localiza os registros locais de um ou mais tickets no workspace. Não altera nada."""
+"""Mostra o que já existe no workspace sobre um ou mais tickets. Não altera nada."""
 import argparse
 import json
 import re
@@ -29,17 +29,31 @@ def projects(work):
         return dict(zip(repos, pool.map(branch, repos)))
 
 
-def find(work, number, repos):
+def initiatives(work):
+    """Iniciativas do AI-DLC no workspace e as que ficaram abertas dentro de um projeto."""
+    found = []
+    for pattern in ("aidlc/spaces/*/intents/intents.json", "*/aidlc/spaces/*/intents/intents.json"):
+        for path in work.glob(pattern):
+            root = path.parents[4]
+            if root == root.resolve():
+                found += [{"nome": i["dirName"], "estado": i.get("status"), "projetos": i.get("repos") or [],
+                           "raiz": root.as_posix()} for i in json.loads(path.read_text("utf-8"))]
+    return found
+
+
+def find(work, number, repos, intents=()):
     rows = []
     for project, current in repos.items():
         folder = project / ".vscode/.ticket" / number
         files = sorted(f.name for f in folder.glob("*.md") if f.stat().st_size) if folder.is_dir() else []
         if folder.is_dir() or number in current:
             rows.append({"projeto": project.name, "branch": current, "branch_do_ticket": number in current,
-                         "pasta": folder.as_posix(), "registros": files})
+                         "historico": folder.as_posix() if folder.is_dir() else None, "arquivos": files})
     backlog = [f.as_posix() for f in (work / f"tickets-backlog/{number}.md",
                                       work / f"tickets-backlog/review-{number}.md") if f.is_file()]
-    return {"ticket": number, "projetos": sorted(rows, key=lambda r: not r["branch_do_ticket"]), "backlog": backlog}
+    own = {(work / r["projeto"]).as_posix() for r in rows if r["branch_do_ticket"]}
+    return {"ticket": number, "iniciativas": [i for i in intents if number in i["nome"] or i["raiz"] in own],
+            "projetos": sorted(rows, key=lambda r: not r["branch_do_ticket"]), "backlog": backlog}
 
 
 def main():
@@ -55,8 +69,8 @@ def main():
     for text in args.tickets:
         number = ticket_id(text)
         (numbers if number else bad).append(number or text)
-    repos = projects(work)
-    out = [find(work, n, repos) for n in dict.fromkeys(numbers)]
+    repos, intents = projects(work), initiatives(work)
+    out = [find(work, n, repos, intents) for n in dict.fromkeys(numbers)]
     print(json.dumps({"tickets": out, "nao_reconhecidos": bad}, ensure_ascii=False, indent=2))
     return 1 if bad else 0
 
