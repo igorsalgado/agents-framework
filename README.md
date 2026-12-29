@@ -153,13 +153,13 @@ A documentação completa está no [guia oficial](https://awslabs.github.io/aidl
 
 [engine/models.json](engine/models.json) define o modelo e o esforço dos especialistas que rodam em subagente. O instalador grava os valores no cabeçalho de cada agente. Quem não está no arquivo usa o modelo da sessão.
 
-| Papel | Onde roda | Claude | Codex |
-|---|---|---|---|
-| Requisitos, regras de negócio, design, contratos, build e teste | sessão principal | Opus 5.6, high | gpt-6.2-sol, high |
-| Geração de código (`aidlc-developer-agent`) | subagente | Sonnet 5.6, medium | gpt-6-luna, high |
-| Revisão (`aidlc-architecture-reviewer-agent`, `aidlc-product-lead-agent`) | subagente | Opus 5.6, high | gpt-6.2-sol, high |
+| Papel | Onde roda | Claude | Codex | Kiro |
+|---|---|---|---|---|
+| Requisitos, regras de negócio, design, contratos, build e teste | sessão principal | Opus 5.6, high | gpt-6.2-sol, high | claude-opus-5 |
+| Geração de código (`aidlc-developer-agent`) | subagente | Sonnet 5.6, medium | gpt-6-luna, high | claude-sonnet-5 |
+| Revisão (`aidlc-architecture-reviewer-agent`, `aidlc-product-lead-agent`) | subagente | Opus 5.6, high | gpt-6.2-sol, high | claude-opus-5 |
 
-A sessão principal não é configurada pelo instalador. Escolha o modelo ao abrir o trabalho:
+No Kiro, o agente `aidlc` já fixa o modelo da sessão. O esforço do Kiro é configurado por modelo, e não por agente. No Claude e no Codex, a sessão principal não é configurada pelo instalador. Escolha o modelo ao abrir o trabalho:
 
 ```powershell
 claude --model opus --effort high
