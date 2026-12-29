@@ -213,6 +213,25 @@ class Tickets(unittest.TestCase):
 
 
 class Install(unittest.TestCase):
+    def test_model_goes_into_the_agent_header(self):
+        md = "---\nname: a\nmodel: inherit\n---\nbody model: x\n"
+        self.assertEqual(install.with_model(md, ".md", {"model": "m", "effort": "high"}),
+                         "---\nname: a\nmodel: m\neffort: high\n---\nbody model: x\n")
+        toml = 'name = "a"\nmodel_reasoning_effort = "medium"\ndeveloper_instructions = """\nmodel = x\n"""\n'
+        self.assertEqual(install.with_model(toml, ".toml", {"model": "m", "effort": "high"}),
+                         'name = "a"\nmodel = "m"\nmodel_reasoning_effort = "high"\n'
+                         'developer_instructions = """\nmodel = x\n"""\n')
+        for text, suffix in ((md, ".md"), (toml, ".toml")):
+            self.assertEqual(install.with_model(text, suffix, None), text)
+
+    @unittest.skipUnless(install.RUNTIME.is_dir(), "motor não instalado")
+    def test_every_configured_model_reaches_an_agent(self):
+        for name, clients in json.loads(install.MODELS.read_text("utf-8")).items():
+            for client, chosen in clients.items():
+                found = sorted((install.RUNTIME / client).glob(f".*/agents/{name}.{'toml' if client == 'codex' else 'md'}"))
+                self.assertTrue(found, f"{client}: {name}")
+                self.assertIn(chosen["model"], install.agent(found[0]))
+
     def test_absolute_paths(self):
         core = install.CORE.as_posix()
         self.assertEqual(install.absolute("`.claude/knowledge/x`"), f"`{core}/claude/.claude/knowledge/x`")

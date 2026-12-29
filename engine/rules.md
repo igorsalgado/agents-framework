@@ -6,3 +6,4 @@
 4. `aidlc/` não vai para o Git. Não use `git add -f` nela nem proponha commits do registro. Decisão que o time precise ver vai para a documentação do projeto, a pedido da pessoa.
 5. Responda em português do Brasil.
 6. Se `aidlc/framework.md` ou a pasta aberta indicar um workspace, siga também [workspace.md](workspace.md). Nele, a raiz do estado é a pasta do workspace, não a do projeto.
+7. Os modelos por papel estão em [models.json](models.json). Requisitos, design e contratos rodam no modelo da sessão: se ele for mais leve que o dos revisores, avise uma vez antes de começar e siga. Se a geração de código não tiver design funcional nem contratos aprovados e a mudança tocar regra de negócio, despache o `aidlc-developer-agent` com o modelo dos revisores. Se o cliente não permitir trocar o modelo no despacho, avise antes de gerar.
