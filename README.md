@@ -151,22 +151,23 @@ A documentação completa está no [guia oficial](https://awslabs.github.io/aidl
 
 ## Modelos por papel
 
-[engine/models.json](engine/models.json) define o modelo e o esforço dos especialistas que rodam em subagente. O instalador grava os valores no cabeçalho de cada agente. Quem não está no arquivo usa o modelo da sessão.
+O modelo leve escreve, e o forte pensa e valida. [engine/models.json](engine/models.json) define o modelo e o esforço dos especialistas que rodam em subagente. O instalador grava os valores no cabeçalho de cada agente. Quem não está no arquivo usa o modelo da sessão.
 
-| Papel | Onde roda | Claude | Codex | Kiro |
+| Papel | Quem | Claude | Codex | Kiro |
 |---|---|---|---|---|
-| Requisitos, regras de negócio, design, contratos, build e teste | sessão principal | Opus 5.6, high | gpt-6.2-sol, high | claude-opus-5 |
-| Geração de código (`aidlc-developer-agent`) | subagente | Sonnet 5.6, medium | gpt-6-luna, high | claude-sonnet-5 |
-| Revisão (`aidlc-architecture-reviewer-agent`, `aidlc-product-lead-agent`) | subagente | Opus 5.6, high | gpt-6.2-sol, high | claude-opus-5 |
+| Escreve requisitos, design, contratos, build e teste | sessão principal | Sonnet 5.6 | gpt-6-luna, high | claude-sonnet-5 |
+| Escreve o código | `aidlc-developer-agent` | Sonnet 5.6, medium | gpt-6-luna, high | claude-sonnet-5 |
+| Pensa antes da escrita | `aidlc-architect-agent` | Opus 5.6, high | gpt-6.2-sol, high | claude-opus-5 |
+| Valida | `aidlc-architecture-reviewer-agent`, `aidlc-product-lead-agent` | Opus 5.6, high | gpt-6.2-sol, high | claude-opus-5 |
 
 No Kiro, o agente `aidlc` já fixa o modelo da sessão. O esforço do Kiro é configurado por modelo, e não por agente. No Claude e no Codex, a sessão principal não é configurada pelo instalador. Escolha o modelo ao abrir o trabalho:
 
 ```powershell
-claude --model opus --effort high
-codex -m gpt-6.2-sol -c model_reasoning_effort=high
+claude --model sonnet
+codex -m gpt-6-luna -c model_reasoning_effort=high
 ```
 
-A maior parte das etapas roda na sessão principal, e trocar o modelo no meio dela descarta o cache. Quando não há design funcional nem contratos aprovados, como no escopo `bugfix`, e a mudança toca regra de negócio, as [regras](engine/rules.md) mandam gerar o código com o modelo de revisão.
+Antes de redigir requisitos, design, contratos ou plano de código, a sessão consulta o `aidlc-architect-agent`, conforme as [regras](engine/rules.md). A validação é a revisão do motor, que não existe no escopo `express` nem em todas as etapas.
 
 ## Como adaptamos o método
 
