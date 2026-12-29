@@ -20,6 +20,7 @@ Esta pasta guarda somente memória, decisões e estado do projeto. Fica fora do 
 """
 
 LOCAL = HERE / "local.json"
+LOCK = "AI-DLC: iniciativa aberta em aidlc/. Conclua ou arquive a iniciativa antes de remover."
 IGNORED = ("Notes", "_backups")
 LINK = """# AI-DLC
 
@@ -50,17 +51,6 @@ def repositories(work):
     top = {git.parent for git in work.glob("*/.git")}
     nested = {git.parent for git in work.glob("*/*/.git") if git.parent.parent not in top}
     return sorted(p for p in top | nested if p.resolve() == p)
-
-
-def has_open_initiative(project):
-    """Iniciativa própria ainda aberta. Registro ilegível conta como aberto, para não trocar o estado por engano."""
-    for path in project.glob("aidlc/spaces/*/intents/intents.json"):
-        try:
-            if any(str(i.get("status")).strip().lower() != "complete" for i in json.loads(path.read_text("utf-8"))):
-                return True
-        except (ValueError, AttributeError, TypeError, OSError):
-            return True
-    return False
 
 
 def locate_in(cwd, work):
@@ -159,6 +149,37 @@ def install_pointer(root, ignore=True):
     return created
 
 
+def has_open_initiative(project):
+    """Iniciativa ainda aberta na pasta. Registro ilegível conta como aberto, para não perder nada por engano."""
+    for path in project.glob("aidlc/spaces/*/intents/intents.json"):
+        try:
+            if any(str(i.get("status")).strip().lower() not in ("complete", "archived")
+                   for i in json.loads(path.read_text("utf-8"))):
+                return True
+        except (ValueError, AttributeError, TypeError, OSError):
+            return True
+    return False
+
+
+def protect_worktree(root):
+    """Trava a worktree com iniciativa aberta. Removê-la apagaria aidlc/ sem aviso, porque o Git ignora a pasta."""
+    git = root / ".git"
+    if not git.is_file():
+        return
+    data = (root / git.read_text("utf-8").strip().removeprefix("gitdir:").strip()).resolve()
+    if data.parent.name != "worktrees":
+        return
+    locked, opened = data / "locked", has_open_initiative(root)
+    if opened and not locked.exists():
+        action = ["lock", "--reason", LOCK]
+    elif not opened and locked.is_file() and locked.read_text("utf-8", "replace").strip() == LOCK:
+        action = ["unlock"]
+    else:
+        return
+    subprocess.run(["git", "worktree", *action, str(root)], cwd=root, capture_output=True, timeout=20,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def forward(client, target, root, raw):
     env = dict(os.environ, AIDLC_HARNESS_NAME=client, AIDLC_HARNESS_DIR="." + client.removesuffix("-ide"),
                AIDLC_PROJECT_DIR=str(root))
@@ -186,6 +207,11 @@ def main(client, target):
                  "hook_event_name": "SessionStart", "source": "startup"}
         forward(client, "session-start", root, json.dumps(start).encode())
     result = forward(client, target, root, raw)
+    if target in ("session-start", "continue-workflow", "session-end"):
+        try:
+            protect_worktree(root)
+        except (OSError, subprocess.SubprocessError):
+            pass  # A trava é um cuidado extra e não pode derrubar o hook.
     sys.stdout.buffer.write(result.stdout)
     sys.stderr.buffer.write(result.stderr)
     return result.returncode

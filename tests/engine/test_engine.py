@@ -44,6 +44,32 @@ class Gate(unittest.TestCase):
         (self.dev.parent / "outro/.git").mkdir(parents=True)
         self.assertIsNone(gate.locate(self.dev.parent / "outro", self.dev))
 
+    def test_worktree_with_open_initiative_is_locked(self):
+        repo, tree = self.dev / "real", self.dev / "real-1"
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo,
+                                        capture_output=True, text=True, encoding="utf-8")
+        repo.mkdir()
+        run("init", "-q")
+        run("commit", "-q", "--allow-empty", "-m", "i")
+        run("worktree", "add", "-q", str(tree))
+        record = tree / "aidlc/spaces/default/intents/intents.json"
+        record.parent.mkdir(parents=True)
+        (repo / ".git/info/exclude").write_text("/aidlc/\n")
+        locked = repo / ".git/worktrees/real-1/locked"
+        for status, expected in (("in-flight", True), ("complete", False), ("in-flight", True), ("archived", False)):
+            record.write_text(json.dumps([{"status": status}]))
+            gate.protect_worktree(tree)
+            self.assertEqual(locked.exists(), expected, status)
+        run("worktree", "lock", "--reason", "da pessoa", str(tree))
+        gate.protect_worktree(tree)
+        self.assertEqual(locked.read_text("utf-8").strip(), "da pessoa")
+        run("worktree", "unlock", str(tree))
+        record.write_text('[{"status": "in-flight"}]')
+        gate.protect_worktree(tree)
+        self.assertNotEqual(run("worktree", "remove", str(tree)).returncode, 0)
+        self.assertTrue(record.exists())
+        gate.protect_worktree(repo)
+
     def test_pointer_is_the_only_file_and_is_repaired(self):
         app = self.dev / "app"
         self.assertTrue(gate.install_pointer(app))
@@ -187,6 +213,25 @@ class Tickets(unittest.TestCase):
 
 
 class Install(unittest.TestCase):
+    def test_model_goes_into_the_agent_header(self):
+        md = "---\nname: a\nmodel: inherit\n---\nbody model: x\n"
+        self.assertEqual(install.with_model(md, ".md", {"model": "m", "effort": "high"}),
+                         "---\nname: a\nmodel: m\neffort: high\n---\nbody model: x\n")
+        toml = 'name = "a"\nmodel_reasoning_effort = "medium"\ndeveloper_instructions = """\nmodel = x\n"""\n'
+        self.assertEqual(install.with_model(toml, ".toml", {"model": "m", "effort": "high"}),
+                         'name = "a"\nmodel = "m"\nmodel_reasoning_effort = "high"\n'
+                         'developer_instructions = """\nmodel = x\n"""\n')
+        for text, suffix in ((md, ".md"), (toml, ".toml")):
+            self.assertEqual(install.with_model(text, suffix, None), text)
+
+    @unittest.skipUnless(install.RUNTIME.is_dir(), "motor não instalado")
+    def test_every_configured_model_reaches_an_agent(self):
+        for name, clients in json.loads(install.MODELS.read_text("utf-8")).items():
+            for client, chosen in clients.items():
+                found = sorted((install.RUNTIME / client).glob(f".*/agents/{name}.{'toml' if client == 'codex' else 'md'}"))
+                self.assertTrue(found, f"{client}: {name}")
+                self.assertIn(chosen["model"], install.agent(found[0]))
+
     def test_absolute_paths(self):
         core = install.CORE.as_posix()
         self.assertEqual(install.absolute("`.claude/knowledge/x`"), f"`{core}/claude/.claude/knowledge/x`")
