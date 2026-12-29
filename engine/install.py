@@ -9,6 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE / "core"
+MODELS = HERE / "models.json"
 VERSION = (HERE / "VERSION").read_text("utf-8").strip()
 RUNTIME = Path(os.environ.get("LOCALAPPDATA", "")) / "aidlc/versions" / VERSION / "runtime"
 PARTS = "agents|aidlc-common|knowledge|rules|aidlc-rules|scopes|sensors|skills|tools|CLAUDE\\.md|onboarding\\.md"
@@ -24,9 +25,29 @@ def absolute(text):
     return REL.sub(swap, text)
 
 
+def with_model(text, suffix, chosen):
+    """Grava modelo e esforço no cabeçalho do agente: frontmatter no .md, chaves no .toml."""
+    if not chosen:
+        return text
+    if suffix == ".toml":
+        head, key, body = text.partition("developer_instructions")
+        for name, value in (("model", chosen.get("model")), ("model_reasoning_effort", chosen.get("effort"))):
+            if value:
+                head = re.sub(rf"(?m)^{name} = .*\n", "", head) + f"{name} = {json.dumps(value)}\n"
+        return head + key + body
+    start, head, body = text.split("---\n", 2)
+    for name in ("model", "effort"):
+        if chosen.get(name):
+            head = re.sub(rf"(?m)^{name}:.*\n", "", head) + f"{name}: {chosen[name]}\n"
+    return "---\n".join((start, head, body))
+
+
 def agent(path):
-    """Persona oficial com caminhos globais e o complemento do framework, quando houver."""
-    text, extra = absolute(path.read_text("utf-8")), HERE / "overlays" / (path.stem + ".md")
+    """Persona oficial com caminhos globais, o modelo do papel e o complemento do framework."""
+    client = path.parents[2].name
+    chosen = json.loads(MODELS.read_text("utf-8")).get(path.stem, {}).get(client)
+    text = with_model(absolute(path.read_text("utf-8")), path.suffix, chosen)
+    extra = HERE / "overlays" / (path.stem + ".md")
     if not extra.is_file():
         return text
     more = extra.read_text("utf-8")

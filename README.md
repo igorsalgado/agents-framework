@@ -5,6 +5,7 @@ Fonte única de verdade para trabalhar com agentes de IA em projetos de software
 - [Instalar](#instalar)
 - [Usar no dia a dia](#usar-no-dia-a-dia)
 - [O método AI-DLC](#o-método-ai-dlc)
+- [Modelos por papel](#modelos-por-papel)
 - [Como adaptamos o método](#como-adaptamos-o-método)
 - [Estrutura](#estrutura)
 - [Manutenção](#manutenção)
@@ -130,6 +131,25 @@ Cada etapa tem um especialista responsável: produto, design, entrega, arquitetu
 
 A documentação completa está no [guia oficial](https://awslabs.github.io/aidlc-workflows/).
 
+## Modelos por papel
+
+[engine/models.json](engine/models.json) define o modelo e o esforço dos especialistas que rodam em subagente. O instalador grava os valores no cabeçalho de cada agente. Quem não está no arquivo usa o modelo da sessão.
+
+| Papel | Onde roda | Claude | Codex |
+|---|---|---|---|
+| Requisitos, regras de negócio, design, contratos, build e teste | sessão principal | Opus 5.6, high | gpt-6.2-sol, high |
+| Geração de código (`aidlc-developer-agent`) | subagente | Sonnet 5.6, medium | gpt-6-luna, high |
+| Revisão (`aidlc-architecture-reviewer-agent`, `aidlc-product-lead-agent`) | subagente | Opus 5.6, high | gpt-6.2-sol, high |
+
+A sessão principal não é configurada pelo instalador. Escolha o modelo ao abrir o trabalho:
+
+```powershell
+claude --model opus --effort high
+codex -m gpt-6.2-sol -c model_reasoning_effort=high
+```
+
+A maior parte das etapas roda na sessão principal, e trocar o modelo no meio dela descarta o cache. Quando não há design funcional nem contratos aprovados, como no escopo `bugfix`, e a mudança toca regra de negócio, as [regras](engine/rules.md) mandam gerar o código com o modelo de revisão.
+
 ## Como adaptamos o método
 
 | Padrão do AI-DLC | Neste framework |
@@ -157,6 +177,7 @@ Consequências desse modelo:
 | `engine/rules.md` | regras globais |
 | `engine/install.py` | instalação no perfil do usuário |
 | `engine/gate.py` | cria o ponteiro, atualiza o `.gitignore` e liga cada sessão ao motor |
+| `engine/models.json` | modelo e esforço por especialista e cliente |
 | `engine/overlays/` | complementos dos especialistas |
 | `engine/core/` | motor gerado na instalação, fora do Git |
 | `scripts/quality_gate.py` | valida evidências de teste |
@@ -176,6 +197,7 @@ A política lista os cenários obrigatórios: `{"unit":"U1","required":["smoke"]
 
 - **Mudar uma regra:** edite `engine/rules.md`. Vale para todos os projetos na hora.
 - **Mudar um especialista:** edite ou crie o arquivo em `engine/overlays/` e rode a instalação de novo.
+- **Trocar um modelo:** edite `engine/models.json`, rode a instalação de novo e abra uma sessão nova. Editar o agente direto no perfil não adianta, porque a instalação o regrava.
 - **Atualizar o motor:** instale a nova versão do AI-DLC, altere `engine/VERSION` e rode a instalação de novo.
 - **Testar:** `python -B scripts/check_distribution.py`. Em `tests/browser`, use `npm ci`, `npx playwright install chromium` e `npm test`.
 - **Desinstalar:** `python -B engine/install.py --remove --apply`. As pastas `aidlc/` dos projetos são mantidas.
