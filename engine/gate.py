@@ -94,7 +94,7 @@ def is_record(data, root):
         if not path.is_relative_to(root):
             return False
         parts = path.relative_to(root).parts
-        if parts[0] != "tickets-backlog" and not any(
+        if not parts or parts[0] != "tickets-backlog" and not any(
                 a == ".vscode" and b in (".ticket", ".review") for a, b in zip(parts, parts[1:])):
             return False
     return bool(paths)

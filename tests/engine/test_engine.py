@@ -143,6 +143,10 @@ class Workspace(unittest.TestCase):
         (tree / ".git").write_text(f"gitdir: {self.work.as_posix()}/a/.git/worktrees/w\n", encoding="utf-8")
         self.assertEqual(gate.locate_in(tree, self.work), self.work)
 
+    def test_search_on_the_workspace_root_is_not_a_record(self):
+        data = {"tool_input": {"pattern": "x", "path": str(self.work)}, "cwd": str(self.work)}
+        self.assertFalse(gate.is_record(data, self.work))
+
     def test_opt_out_and_outside_worktree(self):
         (self.work / "b/.no-aidlc").touch()
         self.assertIsNone(gate.locate_in(self.work / "b", self.work))
