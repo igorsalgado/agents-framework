@@ -15,7 +15,7 @@ Esta branch acrescenta à `main`:
 
 - **Kiro**, com hooks, skill e agentes em `~/.kiro`. Selecione o agente `aidlc` no chat.
 - **Workspace com vários projetos.** O estado fica na pasta que os reúne, e cada projeto recebe só um ponteiro em `aidlc/framework.md`, fora do Git. O `.gitignore` dos projetos não é alterado.
-- **Fluxo de tickets, backlog e revisão**, em [engine/workspace.md](engine/workspace.md).
+- **Fluxo de tickets, backlog, revisão e entrega**, em [engine/workspace.md](engine/workspace.md): desenvolvimento, PR, aprovação dos devs, validação em desenvolvimento e homologação pelo QA. Os comandos e ambientes do time ficam em `local/delivery-workflow.md`, fora do Git.
 
 ```powershell
 python -B engine/install.py --workspace "C:/caminho/dos/projetos"           # mostra o que muda
@@ -92,7 +92,7 @@ A skill `aidlc` é chamada com o prefixo do seu cliente, `/aidlc` ou `$aidlc`.
 3. Ele escreve os requisitos da correção. Você aprova.
 4. Ele apresenta o plano de código. **Até o seu aceite, a edição do produto fica bloqueada.**
 5. Ele implementa, testa e mostra as evidências. Você aprova.
-6. Merge e publicação são decisões suas, separadas.
+6. No workspace, a entrega segue para PR, aprovação dos devs, testes em desenvolvimento e homologação pelo QA, conforme [engine/workspace.md](engine/workspace.md) e as regras locais do time. Merge e publicação são decisões suas, separadas; concluir os testes locais não comprova homologação nem publicação.
 
 O bloqueio de edição age na etapa de código. Nas anteriores, o agente é contido pelas regras, não por uma trava técnica.
 
@@ -172,7 +172,8 @@ Consequências desse modelo:
 | Caminho | Conteúdo |
 |---|---|
 | `engine/rules.md` | regras globais |
-| `engine/workspace.md` | fluxo de tickets, backlog e revisão |
+| `engine/workspace.md` | fluxo de tickets, backlog, revisão e entrega |
+| `local/delivery-workflow.md` | comandos e fluxo de entrega do time, quando configurado; fora do Git |
 | `scripts/ticket.py` | localiza os registros de um ticket |
 | `engine/install.py` | instalação no perfil do usuário |
 | `engine/gate.py` | cria o ponteiro, atualiza o `.gitignore` e liga cada sessão ao motor |
